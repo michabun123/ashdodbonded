@@ -100,7 +100,7 @@ class ReportDocumentBuilderTest {
                 "MSKU1234567", "Yossi", "40'", "ACME", "Avi", "S-1", "S-2", "3", "M-77", "G-1",
                 LocalDate.of(2026, 12, 5), LocalTime.of(8, 0), null, null, true, null, null, null, null, null,
                 lines, List.of(new TallyRemarkResponse(1, "קרטון קרוע", null)), total, pallets,
-                Instant.parse("2026-12-07T07:00:00Z"), Instant.parse("2026-12-07T07:20:00Z"), "clerk1", "clerk1");
+                Instant.parse("2026-12-07T07:00:00Z"), Instant.parse("2026-12-07T07:20:00Z"), "clerk1", "clerk1", null);
     }
 
     @Test

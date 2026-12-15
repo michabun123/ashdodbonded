@@ -18,6 +18,12 @@ import java.util.Objects;
 @Component
 public class TallyReportMapper {
 
+    private final SheetTallyMapper sheets;
+
+    public TallyReportMapper(SheetTallyMapper sheets) {
+        this.sheets = sheets;
+    }
+
     /** Copies every editable field of the request onto the entity (create and full update). */
     public void apply(TallyReportRequest req, TallyReport r) {
         r.setDirection(req.direction());
@@ -64,12 +70,14 @@ public class TallyReportMapper {
                         .toList(),
                 lines.stream().mapToInt(TallyLineResponse::total).sum(),
                 r.getLines().stream().map(TallyLine::getPallets).filter(Objects::nonNull).mapToInt(Integer::intValue).sum(),
-                r.getCreatedAt(), r.getUpdatedAt(), r.getCreatedBy(), r.getUpdatedBy());
+                r.getCreatedAt(), r.getUpdatedAt(), r.getCreatedBy(), r.getUpdatedBy(),
+                sheets.toResponse(r));
     }
 
     public TallyReportSummary toSummary(TallyReport r) {
         return new TallyReportSummary(r.getId(), r.getDirection(), r.getStatus(), r.getContainerNumber(),
-                r.getVesselName(), r.getCustomer(), r.getUnloadingDate(), r.getUpdatedAt());
+                r.getVesselName(), r.getCustomer(), r.getUnloadingDate(), r.getUpdatedAt(),
+                sheets.toProgress(r));
     }
 
     private TallyLine toLine(TallyLineRequest req) {

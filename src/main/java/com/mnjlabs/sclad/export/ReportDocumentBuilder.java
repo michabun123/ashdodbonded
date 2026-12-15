@@ -16,6 +16,7 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -28,6 +29,7 @@ public class ReportDocumentBuilder {
     /** Same size as the paper form: 15 lines, 10 count columns, 7 remark rows on one A4 portrait page. */
     static final int MIN_ROWS = 15;
     static final int MIN_REMARK_ROWS = 7;
+    private static final double ROW_POINTS = 18.5;
     static final int LOADS_PER_LANE = 10;
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
@@ -78,10 +80,14 @@ public class ReportDocumentBuilder {
         List<TallyRemarkResponse> remarks = r.remarks() == null ? List.of() : r.remarks();
         remarks.forEach(x -> remarkRows.add(List.of(String.valueOf(x.lineNo()), nvl(x.damageRemark()), nvl(x.quantityRemark()))));
         // rows needed by long lines are taken from the empty remark rows, so the form stays on one page
-        int minRemarks = Math.max(2, MIN_REMARK_ROWS - (table.rows().size() - MIN_ROWS));
-        while (remarkRows.size() < minRemarks) {
-            remarkRows.add(List.of(String.valueOf(remarkRows.size() + 1), "", ""));
+        int minRemarks = Math.max(2, MIN_REMARK_ROWS - (table.rows().size() - MIN_ROWS) - rowsForLongMarks(lines));
+        for (int no = 1; remarkRows.size() < minRemarks; no++) {
+            int lineNo = no;
+            if (remarks.stream().noneMatch(x -> x.lineNo() == lineNo)) {
+                remarkRows.add(List.of(String.valueOf(no), "", ""));
+            }
         }
+        remarkRows.sort(Comparator.comparingInt(row -> Integer.parseInt(row.get(0))));
 
         List<ReportDocument.Field> closing = List.of(
                 field(l, "startTime", time(r.startTime())),
@@ -132,6 +138,14 @@ public class ReportDocumentBuilder {
         totals.set(totals.size() - 2, String.valueOf(totalPackages));
         totals.set(totals.size() - 1, String.valueOf(totalPallets));
         return new ReportDocument.PackageTable(List.copyOf(headers), rows, totals);
+    }
+
+    /** The extra height of lines with long marks (6 pt, about 32 letters in a text row), counted in table rows. */
+    private static int rowsForLongMarks(List<TallyLineResponse> lines) {
+        double points = lines.stream().map(TallyLineResponse::marks).filter(Objects::nonNull)
+                .filter(m -> m.length() > ReportDocument.PackageTable.SMALL_MARKS_FROM)
+                .mapToDouble(m -> Math.max(0, Math.ceil(m.length() / 28.0) * 7 + 4 - ROW_POINTS)).sum();
+        return (int) Math.ceil(points / ROW_POINTS);
     }
 
     private static List<List<String>> lanes(TallyLineResponse line, int width) {

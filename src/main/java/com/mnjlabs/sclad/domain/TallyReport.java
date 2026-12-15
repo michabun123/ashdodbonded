@@ -7,8 +7,11 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OneToMany;
+import jakarta.persistence.OneToOne;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
@@ -82,6 +85,11 @@ public class TallyReport {
     @OrderBy("lineNo ASC")
     private List<TallyRemark> remarks = new ArrayList<>();
 
+    /** The SHEET TALLY this report was filled from; null for a report started by hand. */
+    @OneToOne(fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
+    @JoinColumn(name = "sheet_id")
+    private SheetTally sheet;
+
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -135,6 +143,8 @@ public class TallyReport {
     // ----- getters / setters -----
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
+    public SheetTally getSheet() { return sheet; }
+    public void setSheet(SheetTally sheet) { this.sheet = sheet; }
     public Long getVersion() { return version; }
     public Direction getDirection() { return direction; }
     public void setDirection(Direction direction) { this.direction = direction; }

@@ -223,7 +223,7 @@ public class DocxReportExporter implements ReportExporter {
             height(row, Math.round(20 * table.rowHeight(17.5f, LINES_HEIGHT)));
             int lanes = table.lanes(r);
             for (int c = 0; c < cols; c++) {
-                XWPFParagraph p = text(row.getCell(c), d, table.rows().get(r).get(c), 8, c == totalCol, null, null);
+                XWPFParagraph p = text(row.getCell(c), d, table.rows().get(r).get(c), c == 2 && table.smallMarks(r) ? 6 : 8, c == totalCol, null, null);
                 if (c != 2) {
                     p.setAlignment(ParagraphAlignment.CENTER);
                 }

@@ -5,7 +5,7 @@
  * (BUILD here = VERSION in sw.js; BuildVersionTest keeps the three equal). A phone that still shows an older page
  * would break on elements that page does not have, so the app drops its saved copy and reloads once.
  */
-const BUILD = 'v17';
+const BUILD = 'v18';
 (() => {
     const page = document.querySelector('meta[name="sclad-build"]')?.content;
     if (page === BUILD) { sessionStorage.removeItem('sclad.reloadedFor'); return; }
@@ -288,6 +288,7 @@ function recalc() {
     $('#kpiLines').textContent = [...document.querySelectorAll('#linesBody tr')].filter(isRowFilled).length;
     markSpareLines();
     renderHero();
+    renderSheet();
 }
 
 /** Summary header: container number, direction and shipment details, updated as the clerk types. */
@@ -438,28 +439,13 @@ async function api(url, options = {}) {
 async function loadList() {
     const q = encodeURIComponent($('#search').value.trim());
     const page = await api(`${API}?size=50&q=${q}`);
-    const ul = $('#reportList');
-    ul.innerHTML = page.content.length ? '' : `<li class="empty">${t('noReports')}</li>`;
-    page.content.forEach(r => {
-        const li = document.createElement('li');
-        li.dataset.id = r.id;
-        li.innerHTML = `
-            <span class="avatar ${r.direction === 'EXPORT' ? 'export' : ''}"><span class="msr">${r.direction === 'EXPORT' ? 'north_east' : 'south_west'}</span></span>
-            <span class="l1"></span>
-            <span class="chip ${r.status === 'CLOSED' ? 'closed' : 'draft'}">${t(r.status === 'CLOSED' ? 'closed' : 'draft')}</span>
-            <span class="l2"></span>`;
-        $('.l1', li).textContent = r.containerNumber;
-        $('.l2', li).textContent = [t(r.direction === 'IMPORT' ? 'import' : 'export'), r.vesselName, r.customer, r.unloadingDate]
-            .filter(Boolean).join(' · ');
-        li.onclick = () => open(r.id);
-        ul.appendChild(li);
-    });
+    renderHistory(page.content);                              // sheet.js: grouped by container
     highlightActive();
 }
 
 function highlightActive() {
-    document.querySelectorAll('#reportList li').forEach(li =>
-        li.classList.toggle('active', !localId && current && Number(li.dataset.id) === current.id));
+    document.querySelectorAll('#reportList .doc').forEach(b =>
+        b.classList.toggle('active', !localId && !!current && Number(b.dataset.id) === current.id && b.dataset.view === docView));
     renderOutbox();
 }
 
@@ -472,9 +458,13 @@ function setDrawer(open) {
 }
 function closeDrawerOnMobile() { if (isNarrow()) setDrawer(false); }
 
-async function open(id) {
+async function open(id, view = 'report') {
     closeDrawerOnMobile();
-    try { fillForm(await api(`${API}/${id}`)); }
+    try {
+        await flushSave();
+        if (current?.id !== id) { fillForm(await api(`${API}/${id}`)); saveState(null); }
+        setDocView(view);
+    }
     catch (e) { snack(e.message, true); }
 }
 
@@ -487,6 +477,7 @@ async function save(ev) {
 let lastSaveOffline = false;
 async function persist() {
     if (current?.status === 'CLOSED') return true;            // read-only: nothing to save
+    await flushSave();                                        // counts from the sheet first, never after
     document.querySelectorAll('.field.invalid').forEach(f => f.classList.remove('invalid'));
     if (!form.elements.containerNumber.value.trim()) {
         form.elements.containerNumber.closest('.field').classList.add('invalid');
@@ -594,7 +585,10 @@ async function shareReport(kind) {
 }
 
 async function closeTally() {
-    if (!confirm(t('confirmClose'))) return;
+    await flushSave();
+    const items = sheetItems(), counted = items.reduce((s, i) => s + countedOf(i.lineNo), 0), declared = items.reduce((s, i) => s + i.declared, 0);
+    const differs = items.some(i => countedOf(i.lineNo) !== i.declared);
+    if (!confirm(differs ? t('closeMismatch', counted, declared) : t('confirmClose'))) return;
     try {
         // persist pending edits first, then close
         await api(`${API}/${current.id}`, {method: 'PUT', body: JSON.stringify(readForm())});
@@ -605,7 +599,8 @@ async function closeTally() {
 }
 
 async function remove() {
-    if (!confirm(t('confirmDelete'))) return;
+    if (!confirm(t(current.sheet ? 'confirmDeleteBoth' : 'confirmDelete'))) return;
+    await flushSave();
     try {
         await api(`${API}/${current.id}`, {method: 'DELETE'});
         fillForm(null);
@@ -826,6 +821,8 @@ initTransfer();
 initTheme();
 initMail();
 initGuide();
+initSheet();
+initSheetLoader();
 buildLanguageMenu();
 buildFullscreen();
 applyLanguage();
@@ -858,7 +855,7 @@ $('#btnHelpClose').onclick = $('#btnHelpOk').onclick = () => $('#helpDialog').cl
 $('#btnUsersClose').onclick = () => $('#usersDialog').close();
 $('#addUserForm').addEventListener('submit', addUser);
 form.addEventListener('submit', save);
-$('#btnNew').onclick = () => { fillForm(null); closeDrawerOnMobile(); };
+$('#btnNew').onclick = async () => { closeDrawerOnMobile(); await flushSave(); fillForm(null); };
 closeDrawerOnMobile();
 $('#btnClose').onclick = closeTally;
 $('#btnDelete').onclick = remove;

@@ -1,0 +1,83 @@
+package com.mnjlabs.sclad.controller;
+
+import com.mnjlabs.sclad.dto.request.SheetTallyRequest;
+import com.mnjlabs.sclad.dto.response.SheetDocumentResponse;
+import com.mnjlabs.sclad.dto.response.TallyReportResponse;
+import com.mnjlabs.sclad.service.SheetTallyService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.IOException;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.List;
+
+/** SHEET TALLY: the declared content of a container. Counting goes through the tally report (its lines). */
+@RestController
+@RequestMapping("/api/v1/sheets")
+@Tag(name = "Sheet tally")
+public class SheetTallyController {
+
+    private final SheetTallyService service;
+
+    public SheetTallyController(SheetTallyService service) {
+        this.service = service;
+    }
+
+    @PostMapping
+    @Operation(summary = "Load a sheet: creates it with a pre-filled tally report; returns the report, the sheet inside")
+    public ResponseEntity<TallyReportResponse> load(@Valid @RequestBody SheetTallyRequest request) {
+        return created(service.load(request));
+    }
+
+    @PostMapping("/demo")
+    @Operation(summary = "Load a fresh copy of the sample container (7 items, 2 scanned pages)")
+    public ResponseEntity<TallyReportResponse> demo() {
+        return created(service.loadDemo());
+    }
+
+    @GetMapping("/{sheetId}/documents")
+    public List<SheetDocumentResponse> documents(@PathVariable Long sheetId) {
+        return service.documents(sheetId);
+    }
+
+    @PostMapping(path = "/{sheetId}/documents", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Attach an original paper (JPEG, PNG or PDF, max 8 MB)")
+    public SheetDocumentResponse addDocument(@PathVariable Long sheetId, @RequestPart("file") MultipartFile file)
+            throws IOException {
+        return service.addDocument(sheetId, file.getOriginalFilename(), file.getBytes());
+    }
+
+    @GetMapping("/{sheetId}/documents/{documentId}")
+    public ResponseEntity<byte[]> document(@PathVariable Long sheetId, @PathVariable Long documentId) {
+        SheetTallyService.DocumentFile d = service.document(sheetId, documentId);
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(d.contentType()))
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.inline()
+                        .filename(d.fileName(), StandardCharsets.UTF_8).build().toString())
+                .cacheControl(CacheControl.maxAge(Duration.ofDays(7)).cachePrivate())   // a document never changes
+                .body(d.data());
+    }
+
+    private static ResponseEntity<TallyReportResponse> created(TallyReportResponse report) {
+        return ResponseEntity.created(URI.create("/api/v1/tally-reports/" + report.id())).body(report);
+    }
+}

@@ -44,6 +44,8 @@ public record ReportDocument(
      */
     public record PackageTable(List<String> headers, List<List<String>> rows, List<String> totalsRow) {
 
+        static final int SMALL_MARKS_FROM = 36;
+
         /** How many rows the line starting at {@code row} takes; 0 for a follow-up lane. */
         public int lanes(int row) {
             if (rows.get(row).get(0).isEmpty()) {
@@ -54,6 +56,11 @@ public record ReportDocument(
                 end++;
             }
             return end - row;
+        }
+
+        /** Marks copied from a sheet tally are long: printed small, so a line stays about three text rows high. */
+        public boolean smallMarks(int row) {
+            return rows.get(row).get(2).length() > SMALL_MARKS_FROM;
         }
 
         /** Row height in points: the paper's height, less when many lanes have to fit on the same page. */

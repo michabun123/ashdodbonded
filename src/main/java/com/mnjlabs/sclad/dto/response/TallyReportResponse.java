@@ -43,6 +43,7 @@ public record TallyReportResponse(
         Instant createdAt,
         Instant updatedAt,
         String createdBy,
-        String updatedBy
+        String updatedBy,
+        SheetTallyResponse sheet
 ) {
 }

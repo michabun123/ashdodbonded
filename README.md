@@ -9,6 +9,8 @@ A digital version of the paper **TALLY REPORT (IMPORT / EXPORT)** used at the bo
 the app adds up the counts as they type, keeps every report in PostgreSQL, and locks a report when the
 tally is closed.
 
+* **Sheet Tally + Tally Report:** one container, two linked documents instead of two papers. Loading the Sheet Tally fills the
+  report; counting on either one moves the other. See [Sheet Tally](#sheet-tally).
 * **3 languages:** Hebrew (main, right-to-left), English and Russian — switch with the flag button; the choice is remembered.
   Server error messages come back in the same language.
 * **PWA:** installable on Android, iPhone and desktop; opens full screen and shows saved reports without network.
@@ -86,6 +88,7 @@ sclad/
 │   │             PhotoController (damage photos), UserController, SettingsController
 │   ├── service/TallyReportService.java          business rules, close/lock
 │   │           EmployeeService, JobRoleService, PackageTypeService, PhotoService (check + shrink images)
+│   │           SheetTallyService (load a sheet + pre-filled report, demo, original papers)
 │   ├── repository/TallyReportRepository.java
 │   ├── domain/   TallyReport, TallyLine, TallyRemark, Direction, ReportStatus,
 │   │             Employee, JobRole, ReportField, PackageType, TallyPhoto
@@ -99,12 +102,14 @@ sclad/
 ├── src/main/resources/
 │   ├── application.yml, application-local.yml
 │   ├── messages.properties, messages_he|en|ru.properties
-│   ├── db/migration/V1…V9 (V4 = employees, job roles, package types, photos; V5 = e-mail address book; V6 = CTN; V7 = CRADLE; V8 = package type names in en/ru; V9 = quantity per load removed)
+│   ├── db/migration/V1…V10 (V4 = employees, job roles, package types, photos; V5 = e-mail address book; V6 = CTN; V7 = CRADLE; V8 = package type names in en/ru; V9 = quantity per load removed; V10 = sheet tally)
 │   └── static/  index.html, manifest.webmanifest, sw.js, icons/,
 │                css/material.css, js/i18n.js, js/app.js,
 │                js/people.js (people pickers), js/photos.js, js/calc.js, js/admin.js,
 │                js/outbox.js (saved on the device + sync), js/mail.js (send dialog + address book),
-│                js/transfer.js (report file export / import), js/theme.js (light / dark)
+│                js/transfer.js (report file export / import), js/theme.js (light / dark),
+│                css/sheet.css, js/sheet.js (cards, popup, history), js/sheet-load.js (load page),
+│                js/barcode.js (Code 128), js/sheet-i18n.js
 ├── src/test/java/...                            unit + full-stack tests
 └── docs/presentation/                           system overview PDFs (he / en), their generator and screenshots
 ```
@@ -120,6 +125,28 @@ Controller → Service → Repository, DTOs (records) at the boundary, construct
   unique key holds — Hibernate flushes inserts before deletes, so clear‑and‑re‑add would break it.
 * **Optimistic locking** (`@Version`) — two people saving the same report get a 409 instead of a silent overwrite.
 * The 10 count columns are `c1..c10` in the table and a `counts` list in the API.
+
+### Sheet Tally
+
+The **SHEET TALLY** is the paper that declares what is inside the container; the **TALLY REPORT** is what was counted.
+
+| Part | What it does |
+|---|---|
+| Load page ("Load Sheet Tally" in the side list) | One click for the **sample container** (a real 7-item sheet with its 2 scanned pages, `src/main/resources/demo/`), or any other sheet: attach photos / PDF, type the container details, type the items or **paste rows from Excel** (columns: item ID, marks, declared, kg, m³, goods, consignee, forwarder). The container number's check digit (ISO 6346) is verified while typing. |
+| First fill of the report | container no., manifest, vessel / voyage, size, seal 1, customer = main forwarder, unloading date = today, and one line per item with its marks. Start time stays empty until the first count. The package type stays empty: the sheet says only `GC` (general cargo), the clerk picks the real one. |
+| Cards | One card per item: icon by goods, consignee, counted / declared, progress bar, kg, m³. **+1** and **All counted** work on the card itself; every count can be undone. Red = not started, yellow = in progress, green = completed, purple = more than declared; each state also has its own icon and word. Tap a state above the cards to filter. |
+| Item popup | quantity per load, loads counted (tap to remove), package type, damage text + photo (both go to the report's remarks), all details, the item's own barcode, previous / next item. |
+| Bottom | items, packages declared, counted, left, kg, m³ and the sheet's **barcode** (Code 128, same coding as on the paper, scannable from the screen). |
+| History | one box per container number with both documents and the progress. |
+
+**One count, not two.** Item N of the sheet is line N of the report and the counted quantity is stored **only** in the report
+line (`tally_line.counts`). The cards read and write the same form fields as the report, so the documents cannot disagree and
+there is no synchronisation code. Counts save by themselves after half a second; without network they stay on the device and
+are sent later (the same outbox as the report). Closing warns when counted and declared differ.
+
+Limits: 15 items per sheet (the report form has 15 lines); a loaded sheet cannot be edited yet (delete and load again); two
+people counting the same container at the same moment: the last save wins. Reading a sheet automatically from its photo is not
+built; whatever delivers the data later will `POST` the same JSON to `/api/v1/sheets`.
 
 ### Automatic tally
 
@@ -320,6 +347,27 @@ Base path `/api/v1/tally-reports`. Swagger UI: `http://localhost:8080/swagger-ui
 | GET | `/{id}/export?format=pdf\|docx` | File download (`Content-Disposition: attachment; filename="tally-MSKU1234567-42.pdf"`), labels in `Accept-Language`. Unknown format → 422 `error.export.format` |
 | POST | `/{id}/email` | `{"to":["manager@example.com"],"message":"optional","format":"pdf"}` → 202. 503 `error.mail.notConfigured` when SMTP is not set up, 502 `error.mail.failed` when the SMTP server refuses |
 
+### Sheet Tally endpoints
+
+| Method | Path | Description |
+|---|---|---|
+| POST | `/api/v1/sheets` | Load a sheet; creates it **and** its pre-filled report. 201, returns the report with `sheet` inside |
+| POST | `/api/v1/sheets/demo` | Fresh copy of the sample container |
+| GET | `/api/v1/sheets/{id}/documents` | Original papers (metadata) |
+| POST | `/api/v1/sheets/{id}/documents` | Attach one (multipart `file`; JPEG, PNG, PDF checked by content; 8 MB; at most 10) |
+| GET | `/api/v1/sheets/{id}/documents/{documentId}` | The file itself |
+
+```json
+POST /api/v1/sheets
+{ "containerNumber": "MSCU1234567", "containerLength": "40", "manifest": "268367", "vesselName": "MSC ATHENS", "voyage": "643",
+  "declaredSeal": "HOL009275", "mainForwarder": "AVI-RAM", "barcode": "I26836706350710000100",
+  "items": [ { "itemRef": "A-1", "marks": "ACME 1", "declared": 3, "packageCode": "GC", "weightKg": 73, "volumeM3": 5.28,
+               "goods": "STC; FURNITURE", "consignee": "ACME" } ] }
+```
+
+The response is the normal report plus `"sheet": { "id": 1, …, "items": [ { "lineNo": 1, "declared": 3, "actual": 0, … } ] }`
+(`null` for a report started by hand). Rows of the report list carry `"sheet": { "items": 7, "completedItems": 1, "declared": 27, "actual": 7 }`.
+
 Other endpoints:
 
 | Method | Path | Who | Description |
@@ -410,6 +458,7 @@ Errors are RFC 7807 `ProblemDetail`, translated by `Accept-Language` (`he` defau
   * `package_type` — `code` (unique), `name`, `icon`, `sort_order`, `active`
   * `tally_photo` — `report_id` FK (cascade), `line_no`, `caption`, `content_type` (jpeg/png), `size_bytes`, `width`, `height`, `image_data` (BYTEA), `created_at`, `created_by`
   * people columns widened: `forklift_operators`, `workers` 500 chars; `work_manager`, `storekeeper_name` 200
+* **V10:** `sheet_tally` (header of the sheet), `sheet_item` (`sheet_id` FK cascade, `line_no` unique per sheet, declared quantity, kg, m³, goods, consignee…), `sheet_document` (original papers, `file_data` BYTEA), `tally_report.sheet_id` (unique FK; deleting the report deletes the sheet and its papers)
 * **V8:** `package_type.name_en`, `name_ru` (names on English / Russian screens; empty = Hebrew name), filled for CASE, CTN, PAL, CAGE, CRADLE, DRUM
 * **V7:** adds package type `CRADLE` (עריסה) unless it already exists
 * **V6:** adds package type `CTN` (קרטון) unless it already exists
@@ -481,6 +530,7 @@ Release: `deploy/aws/deploy.sh`
 |---|---|
 | `Connection refused` on start | PostgreSQL isn't running — `docker compose up -d postgres`, or use the `local` profile |
 | `Schema-validation: missing table` | Flyway didn't run — check `spring.flyway.enabled` and the DB user's rights |
+| `error.sheet.documentType` (422) | The attached file is not really a JPEG, PNG or PDF (the content is checked, not the name) |
 | 409 on save | Report is closed, or someone else saved it — reload |
 | Hebrew shows as `???` | The client sent non‑UTF‑8 JSON (e.g. `curl` from Git Bash) — send UTF‑8 |
 | `deploy.sh`: Jib `401 Unauthorized for registry-1.docker.io` | A stale Docker Hub login in Docker Desktop's credential store — the base image now comes from ECR Public (`pom.xml`), so no Docker Hub login is needed |

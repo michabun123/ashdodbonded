@@ -17,6 +17,8 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: validate
+    properties:
+      hibernate.default_batch_fetch_size: 50   # the history list reads sheets, items and lines in batches
   flyway:
     enabled: true
   mail:                                 # optional: e-mail is on only when SPRING_MAIL_HOST (+ MAIL_FROM) is set

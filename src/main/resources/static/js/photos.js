@@ -50,6 +50,7 @@ function renderPhotos() {
         const badge = $('.cam-badge', tr);
         if (badge) { badge.textContent = n || ''; badge.hidden = !n; }
     });
+    renderSheet();
 }
 
 function pickPhoto(capture, lineNo = null) {

@@ -2,7 +2,7 @@
 <html lang="he" dir="rtl">
 <head>
     <meta charset="UTF-8">
-    <meta name="sclad-build" content="v17">
+    <meta name="sclad-build" content="v18">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Tally Report</title>
     <meta name="theme-color" content="#0842a0">
@@ -18,6 +18,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0" rel="stylesheet">
     <script src="js/theme.js"></script>
     <link rel="stylesheet" href="css/material.css">
+    <link rel="stylesheet" href="css/sheet.css">
 </head>
 <body>
 
@@ -55,7 +56,8 @@
     <div class="scrim" id="drawerScrim" hidden></div>
     <!-- ===== Navigation drawer: list of reports ===== -->
     <aside class="drawer" id="drawer">
-        <button class="btn filled wide" id="btnNew"><span class="msr">add</span> <span data-i18n="newReport"></span></button>
+        <button class="btn filled wide" id="btnLoadSheet" type="button"><span class="msr">post_add</span> <span data-i18n="loadSheet"></span></button>
+        <button class="btn tonal wide" id="btnNew"><span class="msr">add</span> <span data-i18n="newReport"></span></button>
         <button class="btn tonal wide import-entry" id="btnImport" type="button"><span class="msr">upload_file</span> <span data-i18n="importReport"></span></button>
         <input type="file" id="importFile" accept=".json,application/json" hidden>
         <button class="btn tonal wide admin-entry" id="btnAdmin" type="button" hidden><span class="msr">admin_panel_settings</span> <span data-i18n="admin"></span></button>
@@ -77,6 +79,38 @@
 
     <!-- ===== The form ===== -->
     <main class="content">
+        <!-- The two documents of one container -->
+        <nav class="doc-tabs" id="docTabs" role="tablist" hidden>
+            <button type="button" role="tab" data-view="sheet" aria-controls="sheetView"><span class="msr">dashboard</span><span data-i18n="sheetTally"></span></button>
+            <button type="button" role="tab" data-view="report" aria-controls="form"><span class="msr">assignment</span><span data-i18n="tallyReport"></span></button>
+        </nav>
+
+        <section class="sheet-view" id="sheetView" hidden>
+            <header class="sheet-hero">
+                <div class="sh-main">
+                    <div class="sh-title-row"><h1 id="shTitle" dir="ltr"></h1><span class="save-state" id="shSaved" role="status" hidden></span></div>
+                    <div class="facts" id="shFacts"></div>
+                    <div class="doc-links" id="shDocs"></div>
+                </div>
+                <div class="ring" id="shRing"><b id="shPct" dir="ltr">0%</b><small data-i18n="counted"></small></div>
+            </header>
+            <div class="all-done" id="shDone" hidden>
+                <div><b data-i18n="allDone"></b><span data-i18n="allDoneHint"></span></div>
+                <button type="button" class="btn filled" id="btnToReport"><span class="msr">assignment_turned_in</span> <span data-i18n="toReport"></span></button>
+            </div>
+            <div class="state-filters" id="shFilters"></div>
+            <div class="item-cards" id="shCards"></div>
+            <footer class="sheet-stats">
+                <div class="st"><span class="msr">category</span><b id="shItems"></b><small data-i18n="statItems"></small></div>
+                <div class="st"><span class="msr">inventory_2</span><b id="shDeclared"></b><small data-i18n="statDeclared"></small></div>
+                <div class="st"><span class="msr">task_alt</span><b id="shCounted"></b><small data-i18n="counted"></small></div>
+                <div class="st"><span class="msr">hourglass_bottom</span><b id="shLeft"></b><small data-i18n="remaining"></small></div>
+                <div class="st"><span class="msr">weight</span><b id="shKg"></b><small data-i18n="weightKg"></small></div>
+                <div class="st"><span class="msr">deployed_code</span><b id="shM3"></b><small data-i18n="volumeM3"></small></div>
+                <div class="barcode-box" id="shBarcode" dir="ltr"></div>
+            </footer>
+        </section>
+
         <form id="form" novalidate>
 
             <!-- Live summary -->
@@ -359,6 +393,73 @@
 <!-- icon picker (job roles / package types) -->
 <div class="icon-picker" id="iconPicker" hidden role="listbox"></div>
 
+<!-- ===== One item of the Sheet Tally ===== -->
+<dialog class="dialog item" id="itemDialog" aria-labelledby="itTitle">
+    <div class="dialog-head">
+        <span class="ic-icon"><span class="msr" id="itIcon"></span></span>
+        <div class="it-names"><h2 id="itTitle" dir="auto"></h2><small id="itSub"></small></div>
+        <button type="button" class="icon-btn flip" id="btnItemPrev" data-i18n-title="prevItem" data-i18n-aria="prevItem"><span class="msr">chevron_left</span></button>
+        <button type="button" class="icon-btn flip" id="btnItemNext" data-i18n-title="nextItem" data-i18n-aria="nextItem"><span class="msr">chevron_right</span></button>
+        <button type="button" class="icon-btn" id="btnItemClose" data-i18n-title="closeDialog" data-i18n-aria="closeDialog"><span class="msr">close</span></button>
+    </div>
+    <div class="it-progress">
+        <div class="it-count" dir="ltr"><b id="itCount">0</b><span id="itDeclared"></span></div>
+        <div class="it-state" id="itState"></div>
+        <div class="bar"><i id="itBar"></i></div>
+    </div>
+    <div id="itCounting">
+        <form class="it-add" id="itAddForm" novalidate>
+            <div class="stepper" dir="ltr">
+                <button type="button" id="itMinus" aria-label="-1"><span class="msr">remove</span></button>
+                <input type="number" id="itQty" min="1" inputmode="numeric" value="1" data-i18n-aria="quantity">
+                <button type="button" id="itPlus" aria-label="+1"><span class="msr">add</span></button>
+            </div>
+            <button type="submit" class="btn filled"><span class="msr">add_task</span> <span data-i18n="addQty"></span></button>
+            <button type="button" class="btn tonal" id="itRest"><span class="msr">done_all</span> <span data-i18n="countRest"></span> (<span id="itRestN"></span>)</button>
+        </form>
+    </div>
+    <h3><span class="msr">forklift</span><span data-i18n="loadsSoFar"></span></h3>
+    <div class="load-chips" id="itLoads"></div>
+    <h3><span class="msr">package_2</span><span data-i18n="whichPackage"></span></h3>
+    <div class="type-chips" id="itTypes"></div>
+    <h3><span class="msr">report_problem</span><span data-i18n="damageHere"></span></h3>
+    <div class="it-damage">
+        <input id="itDamage" maxlength="500" dir="auto" data-i18n-aria="damageHere">
+        <button type="button" class="btn tonal" id="itPhoto"><span class="msr">photo_camera</span> <span data-i18n="damagePhoto"></span></button>
+    </div>
+    <div class="it-photos" id="itPhotos"></div>
+    <h3><span class="msr">info</span><span data-i18n="details"></span></h3>
+    <dl class="it-facts" id="itFacts"></dl>
+    <div class="barcode-box" id="itBarcode" dir="ltr"></div>
+</dialog>
+
+<!-- ===== Load a Sheet Tally ===== -->
+<dialog class="dialog loader" id="loadDialog" aria-labelledby="ldTitle">
+    <div class="dialog-head">
+        <h2 id="ldTitle" data-i18n="loadTitle"></h2>
+        <button type="button" class="icon-btn" id="btnLoadClose" data-i18n-title="closeDialog" data-i18n-aria="closeDialog"><span class="msr">close</span></button>
+    </div>
+    <button type="button" class="demo-card" id="btnDemo">
+        <span class="msr">rocket_launch</span><span><b data-i18n="loadDemo"></b><small data-i18n="loadDemoHint"></small></span><span class="msr go flip">arrow_forward</span>
+    </button>
+    <div class="or"><span data-i18n="orOwn"></span></div>
+    <form id="loadForm" novalidate>
+        <h3><i>1</i><span data-i18n="step1"></span></h3>
+        <button type="button" class="drop" id="ldDrop"><span class="msr">upload_file</span><b data-i18n="dropFiles"></b><small data-i18n="dropHint"></small></button>
+        <input type="file" id="ldInput" accept="image/*,application/pdf" multiple hidden>
+        <div class="file-chips" id="ldFiles"></div>
+        <h3><i>2</i><span data-i18n="step2"></span><span class="ld-check" id="ldCheck" hidden></span></h3>
+        <div class="grid" id="ldHeader"></div>
+        <h3><i>3</i><span data-i18n="step3"></span><small data-i18n="pasteHint"></small></h3>
+        <div class="table-wrap"><table class="ld-table"><thead><tr id="ldHead"></tr></thead><tbody id="ldItems"></tbody></table></div>
+        <button type="button" class="btn text" id="btnAddItem"><span class="msr">add</span> <span data-i18n="addItem"></span></button>
+        <div class="dialog-actions ld-actions">
+            <span class="hint" id="ldTotals"></span><span class="spacer"></span>
+            <button type="submit" class="btn filled" id="btnCreateSheet"><span class="msr">library_add_check</span> <span data-i18n="createBoth"></span></button>
+        </div>
+    </form>
+</dialog>
+
 <!-- ===== Photo viewer ===== -->
 <dialog class="dialog viewer" id="photoViewer">
     <div class="dialog-head">
@@ -437,6 +538,10 @@
 <script src="js/transfer.js"></script>
 <script src="js/mail.js"></script>
 <script src="js/guide.js"></script>
+<script src="js/sheet-i18n.js"></script>
+<script src="js/barcode.js"></script>
+<script src="js/sheet.js"></script>
+<script src="js/sheet-load.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

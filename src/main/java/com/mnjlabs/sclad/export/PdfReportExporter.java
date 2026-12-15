@@ -168,6 +168,7 @@ public class PdfReportExporter implements ReportExporter {
         Font head = new Font(bold, 7.5f);
         Font body = new Font(regular, 8.5f);
         Font strong = new Font(bold, 8.5f);
+        Font small = new Font(regular, 6);
 
         for (int i = 0; i < 3; i++) {
             t.addCell(head(d, table.headers().get(i), head, 1, 2));
@@ -183,7 +184,7 @@ public class PdfReportExporter implements ReportExporter {
             List<String> row = table.rows().get(r);
             int lanes = table.lanes(r);
             for (int i = lanes == 0 ? 3 : 0; i < cols; i++) {             // a follow-up lane: cells 0-2 come from above
-                PdfPCell c = bordered(cell(d, row.get(i), i == totalCol ? strong : body, null));
+                PdfPCell c = bordered(cell(d, row.get(i), i == totalCol ? strong : i == 2 && table.smallMarks(r) ? small : body, null));
                 c.setPadding(2);
                 c.setMinimumHeight(height);
                 if (i < 3) {

@@ -14,6 +14,7 @@ public record TallyReportSummary(
         String vesselName,
         String customer,
         LocalDate unloadingDate,
-        Instant updatedAt
+        Instant updatedAt,
+        SheetProgress sheet
 ) {
 }

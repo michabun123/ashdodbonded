@@ -9,13 +9,14 @@
  *  - Google Fonts: cache first.
  * Bump VERSION on every release so clients pick up the new shell.
  */
-const VERSION = 'v17';
+const VERSION = 'v18';
 const SHELL = `sclad-shell-${VERSION}`;
 const API = `sclad-api-${VERSION}`;
 const FONTS = 'sclad-fonts';
 
 const SHELL_FILES = [
-    '/', '/index.html', '/css/material.css', '/js/i18n.js', '/js/people.js', '/js/photos.js', '/js/calc.js', '/js/admin.js', '/js/outbox.js', '/js/transfer.js', '/js/theme.js', '/js/mail.js', '/js/guide.js', '/js/app.js',
+    '/', '/index.html', '/css/material.css', '/css/sheet.css', '/js/i18n.js', '/js/people.js', '/js/photos.js', '/js/calc.js', '/js/admin.js', '/js/outbox.js', '/js/transfer.js', '/js/theme.js', '/js/mail.js', '/js/guide.js',
+    '/js/sheet-i18n.js', '/js/barcode.js', '/js/sheet.js', '/js/sheet-load.js', '/js/app.js',
     '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/favicon-32.png',
     '/flags/he.svg', '/flags/en.svg', '/flags/ru.svg'
 ];

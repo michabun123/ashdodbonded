@@ -32,7 +32,7 @@ function saveLocal(auto = false) {
     const list = outbox();
     const id = localId ?? list.find(i => current && i.serverId === current.id)?.localId ?? `L${Date.now()}`;
     const item = {localId: id, serverId: current?.id ?? null, savedAt: new Date().toISOString(), auto,
-        error: null, body: readForm()};
+        error: null, body: readForm(), sheet: current?.sheet ?? null};
     const at = list.findIndex(i => i.localId === id);
     at >= 0 ? list.splice(at, 1, item) : list.unshift(item);
     if (!writeOutbox(list)) return false;
@@ -50,7 +50,7 @@ function dropLocal(id) {
 /** Opens a device copy in the form; a copy of a server report keeps its id, so Save updates that report. */
 function openLocal(item) {
     closeDrawerOnMobile();
-    const server = item.serverId ? {id: item.serverId, status: 'DRAFT', containerNumber: item.body.containerNumber} : null;
+    const server = item.serverId ? {id: item.serverId, status: 'DRAFT', containerNumber: item.body.containerNumber, sheet: item.sheet} : null;
     fillForm(server, item.body);
     localId = item.localId;
     renderStatusChip();

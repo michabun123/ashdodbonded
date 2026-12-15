@@ -44,7 +44,7 @@ class TallyReportServiceTest {
     private PackageTypeService packageTypes;
 
     private TallyReportService service;
-    private final TallyReportMapper mapper = new TallyReportMapper();
+    private final TallyReportMapper mapper = new TallyReportMapper(new com.mnjlabs.sclad.mapper.SheetTallyMapper());
     private final TallyProperties props = new TallyProperties(10, 40, "Asia/Jerusalem", 30, "");
     // 2026-12-07 09:30 in Israel
     private final Clock clock = Clock.fixed(Instant.parse("2026-12-07T07:30:00Z"), ZoneId.of("Asia/Jerusalem"));
