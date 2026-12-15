@@ -42,7 +42,7 @@ class PwaCachingTest {
 
     @Test
     void serviceWorkerAndScriptsAreRevalidatedByContent() throws Exception {
-        for (String path : new String[]{"/sw.js", "/js/app.js"}) {
+        for (String path : new String[]{"/sw.js", "/theme-init.js"}) {
             var res = mvc.perform(get(path).header("If-Modified-Since", EPOCH))
                     .andExpect(status().isOk())
                     .andExpect(header().doesNotExist("Last-Modified"))

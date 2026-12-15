@@ -31,7 +31,7 @@ spring:
   servlet:
     multipart:                          # damage photos: the phone shrinks them to ~300 KB, the server accepts up to 8 MB
       max-file-size: 8MB
-      max-request-size: 9MB
+      max-request-size: 45MB           # several pages of a sheet tally in one reading
   data:
     web:
       pageable:
@@ -65,6 +65,11 @@ sclad:
   admin:
     username: ${ADMIN_USERNAME:admin}
     password: ${ADMIN_PASSWORD:}
+
+sheet-reader:                          # reads photos / PDF of the SHEET TALLY with Claude
+  provider: ${SHEET_READER:off}        # off, api (ANTHROPIC_API_KEY) or bedrock (AWS task role, region from AWS_REGION)
+  model: ${SHEET_READER_MODEL:claude-opus-5-5}
+  api-key: ${ANTHROPIC_API_KEY:}
 
 management:
   endpoints:

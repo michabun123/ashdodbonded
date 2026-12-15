@@ -94,7 +94,7 @@ class SheetTallyControllerTest {
                 .andExpect(jsonPath("$.contentType").value("application/pdf"))
                 .andExpect(jsonPath("$.fileName").value(".._גיליון.pdf"));
         mvc.perform(multipart("/api/v1/sheets/{id}/documents", sheet)
-                        .file(new MockMultipartFile("file", "a.pdf", "application/pdf", "<html>".getBytes())).with(csrf()))
+                        .file(new MockMultipartFile("file", "a.pdf", "application/pdf", new byte[]{77, 90, 0, 3})).with(csrf()))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.code").value("error.sheet.documentType"));
     }

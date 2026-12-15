@@ -14,6 +14,13 @@ ACCOUNT=876762733422
 REPO=$ACCOUNT.dkr.ecr.$REGION.amazonaws.com/mnjlabs/ashdod-bonded
 TAG=$(date +%Y%m%d-%H%M)
 
+# The React frontend is a project of its own; its build is written into src/main/resources/static.
+WEB=../ashdod-bonded-web
+if [ -d "$WEB" ]; then
+  echo ">> frontend"
+  (cd "$WEB" && npm ci --no-fund --no-audit && npm run build)
+fi
+
 echo ">> tests + image $REPO:$TAG"
 mvn -B -q verify
 mvn -B -q jib:build -Dimage="$REPO:$TAG" -Djib.to.tags=latest \

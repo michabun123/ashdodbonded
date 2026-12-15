@@ -19,6 +19,7 @@ import com.mnjlabs.sclad.security.CurrentUser;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -91,6 +92,19 @@ public class SheetTallyService {
         }
     }
 
+    /** The sample pages themselves, so they are at hand on every device. */
+    public static DocumentFile samplePage(int number) {
+        if (number < 1 || number > DEMO_PAGES.size()) {
+            throw new NotFoundException("error.sheet.documentNotFound", number);
+        }
+        try {
+            String name = DEMO_PAGES.get(number - 1);
+            return new DocumentFile(name, MediaType.IMAGE_JPEG_VALUE, demoFile(name));
+        } catch (IOException e) {
+            throw new UncheckedIOException("The demo sheet is missing from the build", e);
+        }
+    }
+
     public List<SheetDocumentResponse> documents(Long sheetId) {
         return documents.listBySheet(find(sheetId).getId());
     }
@@ -108,18 +122,10 @@ public class SheetTallyService {
             throw new BusinessValidationException("error.sheet.tooManyDocuments", "Too many documents",
                     String.valueOf(MAX_DOCUMENTS));
         }
-        String type = "application/pdf";
-        byte[] data = content;
-        if (!isPdf(content)) {
-            if (PhotoService.sniff(content) == null) {
-                throw new BusinessValidationException("error.sheet.documentType", "Only JPEG, PNG or PDF");
-            }
-            PhotoService.Decoded image = PhotoService.decode(content);
-            type = image.contentType();
-            data = image.data();
-        }
-        SheetDocument d = documents.save(new SheetDocument(sheet, cleanName(fileName), type, data, currentUser.username()));
-        log.info("Document {} ({}, {} bytes) added to sheet {} by {}", d.getId(), type, d.getSizeBytes(), sheetId,
+        SheetFile file = SheetFile.of(content);
+        SheetDocument d = documents.save(new SheetDocument(sheet, cleanName(fileName), file.contentType(), file.data(),
+                currentUser.username()));
+        log.info("Document {} ({}, {} bytes) added to sheet {} by {}", d.getId(), file.contentType(), d.getSizeBytes(), sheetId,
                 currentUser.username());
         return new SheetDocumentResponse(d.getId(), d.getFileName(), d.getContentType(), d.getSizeBytes(), d.getCreatedAt());
     }
@@ -128,17 +134,12 @@ public class SheetTallyService {
         return sheets.findById(id).orElseThrow(() -> new NotFoundException("error.sheet.notFound", id));
     }
 
-    /** By content, not by the file name. The size limit (8 MB) is enforced by the multipart settings. */
-    private static boolean isPdf(byte[] b) {
-        return b.length > 5 && b[0] == '%' && b[1] == 'P' && b[2] == 'D' && b[3] == 'F' && b[4] == '-';
-    }
-
     private static String cleanName(String name) {
         String n = name == null ? "" : name.replaceAll("[\\\\/\\p{Cntrl}\"]", "_").strip();
         return n.isEmpty() ? "document" : n.substring(0, Math.min(150, n.length()));
     }
 
-    private static byte[] demoFile(String name) throws IOException {
+    static byte[] demoFile(String name) throws IOException {
         try (InputStream in = new ClassPathResource("demo/" + name).getInputStream()) {
             return in.readAllBytes();
         }

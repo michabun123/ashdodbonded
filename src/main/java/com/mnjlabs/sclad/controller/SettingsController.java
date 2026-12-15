@@ -2,6 +2,7 @@ package com.mnjlabs.sclad.controller;
 
 import com.mnjlabs.sclad.config.TallyProperties;
 import com.mnjlabs.sclad.dto.response.PackageTypeResponse;
+import com.mnjlabs.sclad.reader.SheetReader;
 import com.mnjlabs.sclad.service.PackageTypeService;
 import com.mnjlabs.sclad.mail.ReportMailService;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -18,24 +19,27 @@ import java.util.List;
 public class SettingsController {
 
     public record Settings(List<PackageTypeResponse> packageTypes, int minColumns, int maxColumns,
-                           int maxPhotos, LocalDate today, boolean mailEnabled) {
+                           int maxPhotos, LocalDate today, boolean mailEnabled, boolean sheetReading) {
     }
 
     private final TallyProperties props;
     private final Clock clock;
     private final ReportMailService mail;
     private final PackageTypeService packageTypes;
+    private final SheetReader reader;
 
-    public SettingsController(TallyProperties props, Clock clock, ReportMailService mail, PackageTypeService packageTypes) {
+    public SettingsController(TallyProperties props, Clock clock, ReportMailService mail, PackageTypeService packageTypes,
+                              SheetReader reader) {
         this.props = props;
         this.clock = clock;
         this.mail = mail;
         this.packageTypes = packageTypes;
+        this.reader = reader;
     }
 
     @GetMapping
     public Settings get() {
         return new Settings(packageTypes.active(), props.minColumns(), props.maxColumns(),
-                props.maxPhotos(), LocalDate.now(clock), mail.enabled());
+                props.maxPhotos(), LocalDate.now(clock), mail.enabled(), reader.enabled());
     }
 }

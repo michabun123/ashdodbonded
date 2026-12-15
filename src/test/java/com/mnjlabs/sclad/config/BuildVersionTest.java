@@ -5,31 +5,37 @@ import org.springframework.core.io.ClassPathResource;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.util.regex.Matcher;
+import java.util.List;
 import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The page, the script and the service worker must carry the same release number: the script reloads the app
- * when its page is from another release, and the service worker keeps one cache per release.
+ * The React build in {@code static/} must be complete and from one release: the page and the service worker carry the
+ * same number, and every script and style of the page exists and is kept for offline use.
  */
 class BuildVersionTest {
 
     @Test
-    void pageScriptAndServiceWorkerAreTheSameRelease() throws IOException {
-        String page = find("static/index.html", "<meta name=\"sclad-build\" content=\"(v\\d+)\">");
-        String script = find("static/js/app.js", "const BUILD = '(v\\d+)';");
-        String worker = find("static/sw.js", "const VERSION = '(v\\d+)';");
+    void pageAssetsAndServiceWorkerAreTheSameRelease() throws IOException {
+        String page = read("static/index.html");
+        String worker = read("static/sw.js");
+        assertThat(find(worker, "const VERSION = '(v\\d+)-[0-9a-f]+';")).isEqualTo(find(page, "name=\"sclad-build\" content=\"(v\\d+)\""));
 
-        assertThat(script).as("app.js BUILD").isEqualTo(page);
-        assertThat(worker).as("sw.js VERSION").isEqualTo(page);
+        List<String> assets = find(page, "\"(/assets/[^\"]+)\"");
+        assertThat(assets).hasSizeGreaterThanOrEqualTo(2).allSatisfy(asset -> {
+            assertThat(new ClassPathResource("static" + asset).exists()).as(asset).isTrue();
+            assertThat(worker).contains("'" + asset + "'");
+        });
     }
 
-    private static String find(String path, String regex) throws IOException {
-        String text = new ClassPathResource(path).getContentAsString(StandardCharsets.UTF_8);
-        Matcher m = Pattern.compile(regex).matcher(text);
-        assertThat(m.find()).as(regex + " in " + path).isTrue();
-        return m.group(1);
+    private static String read(String path) throws IOException {
+        return new ClassPathResource(path).getContentAsString(StandardCharsets.UTF_8);
+    }
+
+    private static List<String> find(String text, String regex) {
+        List<String> found = Pattern.compile(regex).matcher(text).results().map(m -> m.group(1)).toList();
+        assertThat(found).as(regex).isNotEmpty();
+        return found;
     }
 }

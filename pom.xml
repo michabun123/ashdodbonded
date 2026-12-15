@@ -23,6 +23,7 @@
         <openpdf.version>2.0.3</openpdf.version>
         <poi.version>5.5.1</poi.version>
         <jasperreports-fonts.version>6.20.6</jasperreports-fonts.version>
+        <anthropic.version>3.22.0</anthropic.version>
         <aws-sdk.version>2.60.4</aws-sdk.version>
     </properties>
 
@@ -138,6 +139,17 @@
             <groupId>org.springframework.security</groupId>
             <artifactId>spring-security-test</artifactId>
             <scope>test</scope>
+        </dependency>
+        <!-- Claude reads photos of the SHEET TALLY (Claude API key, or Amazon Bedrock with the task role) -->
+        <dependency>
+            <groupId>com.anthropic</groupId>
+            <artifactId>anthropic-java</artifactId>
+            <version>${anthropic.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.anthropic</groupId>
+            <artifactId>anthropic-java-bedrock</artifactId>
+            <version>${anthropic.version}</version>
         </dependency>
     </dependencies>
 

@@ -1,0 +1,4 @@
+# Photos whose data was already read and checked by a person: SHA-256 of the original files = the data file.
+# Loading exactly these files needs no reading service, so the demonstration also works without one.
+15d12366724d10a38e638f912ec304f530665c7cd3ad5055251115a151748b3f+4914a478a6fafc8437655bdc53dbf26b041e00fa303ad958ff73cd22bc2095b0=sheet-tally.json
+81b86bb3560cddff01274917d61a3926bfe9908cf96fc79586fbb546a13f687a+9863f499e453f64ba84d1ba81a319aac377381fa553bba14c11ed5a756af3df1=sheet-tally.json

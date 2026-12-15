@@ -53,10 +53,11 @@ tally is closed.
 | Backend | Java 21, Spring Boot 3.5 (Web, Data JPA, Validation, Actuator) |
 | Database | PostgreSQL 16, Flyway migrations (H2 in PostgreSQL mode for the `local` profile and tests) |
 | API docs | springdoc-openapi (Swagger UI) |
-| UI | Material Design 3 (hand-written CSS tokens, Material Symbols, Heebo font), vanilla JS, served as static files by Spring Boot |
+| UI | Material Design 3 (hand-written CSS tokens, Material Symbols, Heebo font), **React 19 + TypeScript** in its own project [`ashdod-bonded-web`](../ashdod-bonded-web/README.md); its build is served as static files by Spring Boot |
 | Export | OpenPDF 2.0.3 (PDF, right-to-left), Apache POI 5.5.1 (Word DOCX), DejaVu Sans font (jasperreports-fonts 6.20.6), Spring Mail (optional SMTP) |
 | Security | Spring Security — session cookie login, BCrypt passwords, CSRF cookie, roles ADMIN / CLERK |
-| Languages | `js/i18n.js` (UI: he / en / ru), `messages_*.properties` (server errors + validation) |
+| Reading sheets | Claude (`claude-opus-5-5`) through the official Anthropic Java SDK 3.22 — Anthropic API or Amazon Bedrock; off by default |
+| Languages | `ashdod-bonded-web/src/i18n/*.json` (UI: he / en / ru), `messages_*.properties` (server errors + validation) |
 | PWA | `manifest.webmanifest`, `sw.js` service worker, icons in `static/icons/` |
 | Packaging | Docker (layered jar, non-root), Docker Compose, Kubernetes manifests |
 
@@ -98,18 +99,14 @@ sclad/
 │   │             ReportExportService, ExportFormat
 │   ├── mail/     ReportMailService, MailTransport → SesMailTransport (SES API) / SmtpMailTransport, MailConfig
 │   ├── config/   LocaleConfig (he default, en, ru), PwaConfig (manifest MIME, no-cache)
+│   ├── reader/   SheetReader (interface), ClaudeSheetReader, SheetReaderConfig (off / api / bedrock)
 │   └── exception/                               translated ProblemDetail errors
 ├── src/main/resources/
 │   ├── application.yml, application-local.yml
 │   ├── messages.properties, messages_he|en|ru.properties
-│   ├── db/migration/V1…V10 (V4 = employees, job roles, package types, photos; V5 = e-mail address book; V6 = CTN; V7 = CRADLE; V8 = package type names in en/ru; V9 = quantity per load removed; V10 = sheet tally)
-│   └── static/  index.html, manifest.webmanifest, sw.js, icons/,
-│                css/material.css, js/i18n.js, js/app.js,
-│                js/people.js (people pickers), js/photos.js, js/calc.js, js/admin.js,
-│                js/outbox.js (saved on the device + sync), js/mail.js (send dialog + address book),
-│                js/transfer.js (report file export / import), js/theme.js (light / dark),
-│                css/sheet.css, js/sheet.js (cards, popup, history), js/sheet-load.js (load page),
-│                js/barcode.js (Code 128), js/sheet-i18n.js
+│   ├── db/migration/V1…V11 (V4 = employees, job roles, package types, photos; V5 = e-mail address book; V6 = CTN; V7 = CRADLE; V8 = package type names in en/ru; V9 = quantity per load removed; V10 = sheet tally; V11 = longer document types)
+│   ├── demo/    the 2 sample pages, their data, known-sheets.txt
+│   └── static/  **generated** by `npm run build` in ashdod-bonded-web — never edit by hand
 ├── src/test/java/...                            unit + full-stack tests
 └── docs/presentation/                           system overview PDFs (he / en), their generator and screenshots
 ```
@@ -132,7 +129,7 @@ The **SHEET TALLY** is the paper that declares what is inside the container; the
 
 | Part | What it does |
 |---|---|
-| Load page ("Load Sheet Tally" in the side list) | One click for the **sample container** (a real 7-item sheet with its 2 scanned pages, `src/main/resources/demo/`), or any other sheet: attach photos / PDF, type the container details, type the items or **paste rows from Excel** (columns: item ID, marks, declared, kg, m³, goods, consignee, forwarder). The container number's check digit (ISO 6346) is verified while typing. |
+| Load page ("Load Sheet Tally" in the side list) | The **2 sample pages are already chosen**, on computer and phone (they can also be saved to the device). Own files replace them: up to 10 at once, **photos, PDF, Excel, Word, CSV or text**. "Read and fill in" fills the container and the items; the clerk checks, corrects and creates both documents. Typing or **pasting rows from Excel** works without files. The container number's check digit (ISO 6346) is verified while typing. |
 | First fill of the report | container no., manifest, vessel / voyage, size, seal 1, customer = main forwarder, unloading date = today, and one line per item with its marks. Start time stays empty until the first count. The package type stays empty: the sheet says only `GC` (general cargo), the clerk picks the real one. |
 | Cards | One card per item: icon by goods, consignee, counted / declared, progress bar, kg, m³. **+1** and **All counted** work on the card itself; every count can be undone. Red = not started, yellow = in progress, green = completed, purple = more than declared; each state also has its own icon and word. Tap a state above the cards to filter. |
 | Item popup | quantity per load, loads counted (tap to remove), package type, damage text + photo (both go to the report's remarks), all details, the item's own barcode, previous / next item. |
@@ -145,8 +142,22 @@ there is no synchronisation code. Counts save by themselves after half a second;
 are sent later (the same outbox as the report). Closing warns when counted and declared differ.
 
 Limits: 15 items per sheet (the report form has 15 lines); a loaded sheet cannot be edited yet (delete and load again); two
-people counting the same container at the same moment: the last save wins. Reading a sheet automatically from its photo is not
-built; whatever delivers the data later will `POST` the same JSON to `/api/v1/sheets`.
+people counting the same container at the same moment: the last save wins.
+
+#### Reading the files
+
+`POST /api/v1/sheets/readings` takes all files at once and answers immediately; the page asks for the result every 1.2 s.
+Why not one long request: the load balancer closes a connection after 60 s and a reading may take longer.
+
+1. **Known papers.** When the SHA-256 of the original files is listed in `demo/known-sheets.txt`, the data a person already
+   checked is returned and no outside service is called. The two sample pages, and the original photos they were made
+   from, are in that list: they are **not read by AI**.
+2. **Everything else** goes to Claude with a fixed JSON schema, when `SHEET_READER` is `api` or `bedrock`. Unreadable values
+   stay empty; nothing is saved until the clerk has checked it. With `off` the page says so and the data is typed or pasted.
+
+Photos and PDF are sent as they are; Excel, Word, CSV and text are sent as text. File types are recognised by content, not
+by name. **Privacy:** with `api` or `bedrock` the customer's papers are sent to that service. Results live in memory for 15
+minutes and only for the person who asked; after a restart the files are simply read again.
 
 ### Automatic tally
 
@@ -204,7 +215,7 @@ the PDF or Word file itself.
 
 ### Export / import a report file
 
-Done in the browser (`js/transfer.js`) through the normal API: the server validates an imported report and its photos exactly
+Done in the browser (`exportReportFile` / `importReportFile` in `actions.ts`) through the normal API: the server validates an imported report and its photos exactly
 like typed ones, and photos go up one by one, so the request size limit does not apply to the whole file.
 
 ```json
@@ -272,20 +283,21 @@ Check: `aws sesv2 get-email-identity --email-identity ashdodbonded.mnjlabs.com -
 
 | Request | Strategy |
 |---|---|
-| App files (HTML, CSS, JS, icons) | Pre-cached on install; served from cache and refreshed in the background |
+| `/assets/*` (name contains a content hash) | Pre-cached on install, cache first |
+| Other app files (HTML, icons, flags) | Pre-cached on install, network first (4 s) |
 | Page navigation | Network first, cached page when offline |
 | `GET /api/**` | Network first, last saved copy when offline (read reports offline) |
 | `POST/PUT/DELETE` | Network only — the app shows "offline, cannot save" |
 | Google Fonts | Cache first |
 
-* Bump `VERSION` in `sw.js` on every release; open apps show "A new version is available — Reload".
+* `VERSION` in `sw.js` is written by the frontend build; open apps show "A new version is available — Reload".
 * `PwaConfig` serves the manifest as `application/manifest+json` and sends `Cache-Control: no-cache`
   for `/`, `/index.html`, `/sw.js` and the manifest.
 * Service workers need **HTTPS** (or `localhost`) — production must be behind TLS.
 
 ## Responsive layout
 
-One set of breakpoints in `css/material.css` (section "v4") and one in `app.js` (`NARROW`), so phone, tablet and desktop
+One set of breakpoints in `ashdod-bonded-web/src/styles/material.css` (section "v4") and one in `store.ts` (`NARROW`), so phone, tablet and desktop
 show the same screens, fields and buttons — only the arrangement changes:
 
 | Device | Width | Report list | Form | Summary | Bottom bar |
@@ -354,8 +366,11 @@ Base path `/api/v1/tally-reports`. Swagger UI: `http://localhost:8080/swagger-ui
 | POST | `/api/v1/sheets` | Load a sheet; creates it **and** its pre-filled report. 201, returns the report with `sheet` inside |
 | POST | `/api/v1/sheets/demo` | Fresh copy of the sample container |
 | GET | `/api/v1/sheets/{id}/documents` | Original papers (metadata) |
-| POST | `/api/v1/sheets/{id}/documents` | Attach one (multipart `file`; JPEG, PNG, PDF checked by content; 8 MB; at most 10) |
-| GET | `/api/v1/sheets/{id}/documents/{documentId}` | The file itself |
+| POST | `/api/v1/sheets/{id}/documents` | Attach one (multipart `file`; photo, PDF, Excel, Word, CSV, text, checked by content; 8 MB; at most 10) |
+| GET | `/api/v1/sheets/{id}/documents/{documentId}` | The file itself (photo / PDF open in the browser, the rest is downloaded) |
+| GET | `/api/v1/sheets/samples/{1\|2}` | A page of the sample sheet |
+| POST | `/api/v1/sheets/readings` | Read files: multipart `file` (1–10, 45 MB together), optional `sha256` per original file. 202 `{"id":"17d7…","status":"READING","sheet":null,"error":null}`; 422 unsupported file or reading is off |
+| GET | `/api/v1/sheets/readings/{id}` | `status` = `READING`, `DONE` (`sheet` has the same fields as `POST /api/v1/sheets`) or `FAILED` (`error`); 404 for other users and after 15 minutes |
 
 ```json
 POST /api/v1/sheets
@@ -375,7 +390,7 @@ Other endpoints:
 | POST | `/api/auth/login` | anyone | `{"username","password"}` → user; 401 when wrong |
 | GET | `/api/auth/me` | anyone | 200 user / 204 not signed in |
 | POST | `/api/auth/logout` | signed in | 204 |
-| GET | `/api/v1/settings` | signed in | `{"packageTypes":[{"id":1,"code":"CASE","name":"ארגז","icon":"inventory_2","sortOrder":10,"active":true}, …],"minColumns":10,"maxColumns":40,"maxPhotos":30,"today":"2026-12-12","mailEnabled":false}` (active package types only) |
+| GET | `/api/v1/settings` | signed in | `{"packageTypes":[{"id":1,"code":"CASE","name":"ארגז","icon":"inventory_2","sortOrder":10,"active":true}, …],"minColumns":10,"maxColumns":40,"maxPhotos":30,"today":"2026-12-12","mailEnabled":false,"sheetReading":false}` (active package types only) |
 | GET | `/api/v1/users` | ADMIN | list users |
 | POST | `/api/v1/users` | ADMIN | `{"username":"moshe","fullName":"Moshe Cohen","role":"CLERK","password":"…8+ chars"}` → 201 |
 | PUT | `/api/v1/users/{id}` | ADMIN | `{"fullName","role","enabled","password"(optional)}` |
@@ -458,6 +473,7 @@ Errors are RFC 7807 `ProblemDetail`, translated by `Accept-Language` (`he` defau
   * `package_type` — `code` (unique), `name`, `icon`, `sort_order`, `active`
   * `tally_photo` — `report_id` FK (cascade), `line_no`, `caption`, `content_type` (jpeg/png), `size_bytes`, `width`, `height`, `image_data` (BYTEA), `created_at`, `created_by`
   * people columns widened: `forklift_operators`, `workers` 500 chars; `work_manager`, `storekeeper_name` 200
+* **V11:** `sheet_document.content_type` 120 chars (Excel / Word type names are long)
 * **V10:** `sheet_tally` (header of the sheet), `sheet_item` (`sheet_id` FK cascade, `line_no` unique per sheet, declared quantity, kg, m³, goods, consignee…), `sheet_document` (original papers, `file_data` BYTEA), `tally_report.sheet_id` (unique FK; deleting the report deletes the sheet and its papers)
 * **V8:** `package_type.name_en`, `name_ru` (names on English / Russian screens; empty = Hebrew name), filled for CASE, CTN, PAL, CAGE, CRADLE, DRUM
 * **V7:** adds package type `CRADLE` (עריסה) unless it already exists
@@ -478,6 +494,9 @@ Errors are RFC 7807 `ProblemDetail`, translated by `Accept-Language` (`he` defau
 | `MAX_PHOTOS` | `30` (damage photos per report, 0‑200) |
 | `COMPANY_NAME` | `Ashdod Bonded Cargo Terminals & Warehouses Ltd.` (company line of the printed form; an empty value hides it) |
 | `TALLY_ZONE` | `Asia/Jerusalem` |
+| `SHEET_READER` | `off` — or `api` (needs `ANTHROPIC_API_KEY`) or `bedrock` (AWS task role with permission to call the model) |
+| `SHEET_READER_MODEL` | `claude-opus-5-5` |
+| `ANTHROPIC_API_KEY` | — (a secret: keep it in AWS Secrets Manager, never in Git) |
 | `MAIL_TRANSPORT` | `smtp` — or `ses` (Amazon SES API with the task role; used on AWS) |
 | `MAIL_SES_REGION` | `us-east-1` |
 | `MAIL_FROM_NAME` | `Tally Report` (AWS: `Tally Report \| דוח טאלי`) |
@@ -525,6 +544,8 @@ Resources, DNS records, release and data-copy scripts: [`deploy/aws/README.md`](
 Release: `deploy/aws/deploy.sh`
 
 ## Troubleshooting
+
+* **"Automatic reading is off" for own papers** — set `SHEET_READER`. Bedrock answers `Operation not allowed` until Amazon enables the model for the account.
 
 | Symptom | Fix |
 |---|---|
@@ -584,12 +605,13 @@ Three things keep the page and its scripts from the same release:
 
 1. **Server — content ETags, no Last-Modified.** Jib dates every file in the image `1970-01-01`, so the browser's
    "modified since?" check always got **304** and phones kept an old `index.html` next to new scripts (the new
-   `app.js` then failed on elements the old page lacks). `spring.web.resources.cache.use-last-modified=false` plus a
-   `ShallowEtagHeaderFilter` on `/`, `/index.html`, `/sw.js`, `/manifest.webmanifest`, `/js/*`, `/css/*` (`PwaConfig`).
+   script then failed on elements the old page lacks). `spring.web.resources.cache.use-last-modified=false` plus a
+   `ShallowEtagHeaderFilter` on `/`, `/index.html`, `/sw.js`, `/manifest.webmanifest`, `/theme-init.js` (`PwaConfig`). `/assets/*` is cached for a year: a changed file gets a new name.
 2. **Service worker** — installs with `cache: 'reload'` and serves the app files network first (4 s timeout, then the
    saved copy), so offline still works.
-3. **Release check** — `index.html` `<meta name="sclad-build">`, `BUILD` in `app.js` and `VERSION` in `sw.js` must be equal
-   (`BuildVersionTest`). If a phone ever shows a page from another release, `app.js` drops the saved copy and reloads once.
+3. **Release check** — `BuildVersionTest` checks that page and service worker have the same release number, and that every
+   script and style of the page exists and is kept for offline use.
 
-**On every release bump all three** (e.g. `v17` → `v18`); the build fails otherwise.
+**On every release** raise the main number in `ashdod-bonded-web/package.json` (`19.0.0` → `20.0.0`) and run `npm run build` there.
+`deploy/aws/deploy.sh` runs the build by itself.
 

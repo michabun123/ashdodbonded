@@ -45,7 +45,7 @@ public class PwaConfig {
     @Bean
     public FilterRegistrationBean<ShallowEtagHeaderFilter> shellEtagFilter() {
         FilterRegistrationBean<ShallowEtagHeaderFilter> reg = new FilterRegistrationBean<>(new ShallowEtagHeaderFilter());
-        reg.addUrlPatterns("/", "/index.html", "/sw.js", "/manifest.webmanifest", "/js/*", "/css/*");
+        reg.addUrlPatterns("/", "/index.html", "/sw.js", "/manifest.webmanifest", "/theme-init.js");
         reg.setName("shellEtagFilter");
         return reg;
     }
@@ -58,6 +58,9 @@ public class PwaConfig {
                     throws ServletException, IOException {
                 if (NO_CACHE.contains(req.getRequestURI())) {
                     res.setHeader("Cache-Control", "no-cache");
+                }
+                if (req.getRequestURI().startsWith("/assets/")) {        // the file name contains a hash of the content
+                    res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
                 }
                 if ("/sw.js".equals(req.getRequestURI())) {
                     res.setHeader("Service-Worker-Allowed", "/");
