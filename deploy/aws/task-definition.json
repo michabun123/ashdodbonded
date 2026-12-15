@@ -1,8 +1,8 @@
 {
   "containerDefinitions": [
     {
-      "name": "sclad",
-      "image": "876762733422.dkr.ecr.us-east-1.amazonaws.com/mnjlabs/sclad:20261215-2248",
+      "name": "ashdod-bonded",
+      "image": "876762733422.dkr.ecr.us-east-1.amazonaws.com/mnjlabs/ashdod-bonded:20261216-0001",
       "cpu": 0,
       "portMappings": [
         {
@@ -23,11 +23,11 @@
         },
         {
           "name": "DB_URL",
-          "value": "jdbc:postgresql://bearing-pg.ccn2momooqg6.us-east-1.rds.amazonaws.com:5432/sclad?sslmode=require"
+          "value": "jdbc:postgresql://bearing-pg.ccn2momooqg6.us-east-1.rds.amazonaws.com:5432/ashdod_bonded?sslmode=require"
         },
         {
           "name": "DB_USER",
-          "value": "sclad"
+          "value": "ashdod_bonded"
         },
         {
           "name": "ADMIN_USERNAME",
@@ -51,7 +51,15 @@
         },
         {
           "name": "MAIL_FROM",
-          "value": "tally@sclad.mnjlabs.com"
+          "value": "tally@ashdodbonded.mnjlabs.com"
+        },
+        {
+          "name": "SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE",
+          "value": "4"
+        },
+        {
+          "name": "SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE",
+          "value": "1"
         }
       ],
       "mountPoints": [],
@@ -59,17 +67,17 @@
       "secrets": [
         {
           "name": "DB_PASSWORD",
-          "valueFrom": "arn:aws:secretsmanager:us-east-1:876762733422:secret:sclad/db-password-Ar6bPs"
+          "valueFrom": "arn:aws:secretsmanager:us-east-1:876762733422:secret:ashdod-bonded/db-password"
         },
         {
           "name": "ADMIN_PASSWORD",
-          "valueFrom": "arn:aws:secretsmanager:us-east-1:876762733422:secret:sclad/admin-password-qvXV6A"
+          "valueFrom": "arn:aws:secretsmanager:us-east-1:876762733422:secret:ashdod-bonded/admin-password"
         }
       ],
       "logConfiguration": {
         "logDriver": "awslogs",
         "options": {
-          "awslogs-group": "/ecs/sclad",
+          "awslogs-group": "/ecs/ashdod-bonded",
           "awslogs-region": "us-east-1",
           "awslogs-stream-prefix": "ecs"
         }
@@ -77,8 +85,8 @@
       "systemControls": []
     }
   ],
-  "family": "sclad",
-  "executionRoleArn": "arn:aws:iam::876762733422:role/ecsTaskExecutionRole",
+  "family": "ashdod-bonded",
+  "executionRoleArn": "arn:aws:iam::876762733422:role/ashdod-bonded-exec-role",
   "networkMode": "awsvpc",
   "volumes": [],
   "placementConstraints": [],
@@ -91,5 +99,5 @@
   ],
   "cpu": "512",
   "memory": "1024",
-  "taskRoleArn": "arn:aws:iam::876762733422:role/sclad-task-role"
+  "taskRoleArn": "arn:aws:iam::876762733422:role/ashdod-bonded-task-role"
 }

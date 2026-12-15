@@ -1,4 +1,8 @@
-# sclad — Digital Tally Report
+# ashdod-bonded — cargo terminal system
+
+> Started as an exact copy of **sclad** (the digital tally report, build v17). Address: https://ashdodbonded.mnjlabs.com.
+> sclad keeps running unchanged for demos; everything new happens here. The Java package is still `com.mnjlabs.sclad`,
+> so fixes can be merged from sclad. AWS resources, DNS and scripts: [`deploy/aws/README.md`](deploy/aws/README.md).
 
 A digital version of the paper **TALLY REPORT (IMPORT / EXPORT)** used at the bonded cargo warehouse
 (the scanned form is `C:\Downlodas\CV\20261205_130124.jpg`). Warehouse staff fill the form on screen,
@@ -35,8 +39,7 @@ tally is closed.
   shrunk on the phone to ≤1600 px JPEG, stored with the report and printed on a photo page in the **PDF and Word** export.
 * **Calculator:** 🧮 in the top bar; works with the keyboard; **"הכנסה לשדה"** puts the result into the last field you tapped
   (count cell, pallets) and the totals update.
-* **Live:** **https://sclad.mnjlabs.com** (also https://ot6uhr719b.execute-api.us-east-1.amazonaws.com and https://d2i99akyuwzndr.cloudfront.net)
-  (AWS ECS Fargate, see `deploy/aws/README.md`).
+* **Live:** **https://ashdodbonded.mnjlabs.com** (AWS ECS Fargate, see `deploy/aws/README.md`).
 * **System overview documents (for managers / presentations):** [`docs/presentation/Tally-Report-System-Overview-HE.pdf`](docs/presentation/Tally-Report-System-Overview-HE.pdf)
   (Hebrew) and [`…-EN.pdf`](docs/presentation/Tally-Report-System-Overview-EN.pdf) (English) — purpose, architecture, 24 real
   screens, business value, feature status. See [System overview documents](#system-overview-documents).
@@ -213,21 +216,12 @@ The address book is managed in **ניהול → אנשי קשר למייל** (na
 
 | Value | Use | Credentials |
 |---|---|---|
-| `ses` (AWS) | Amazon SES v2 `SendEmail` with the full MIME message (`SesMailTransport`) | The ECS **task role** `sclad-task-role` — inline policy `ses-send-tally` allows `ses:SendEmail`/`SendRawEmail` only on identity `sclad.mnjlabs.com` and only `From: tally@sclad.mnjlabs.com`. No SMTP user or password exists. |
+| `ses` (AWS) | Amazon SES v2 `SendEmail` with the full MIME message (`SesMailTransport`) | The ECS **task role** `ashdod-bonded-task-role` — inline policy `ses-send-tally` allows `ses:SendEmail`/`SendRawEmail` only on identity `ashdodbonded.mnjlabs.com` and only `From: tally@ashdodbonded.mnjlabs.com`. No SMTP user or password exists. |
 | `smtp` (default) | Any SMTP server via Spring Mail (`SmtpMailTransport`), on only when `SPRING_MAIL_HOST` is set | `SPRING_MAIL_USERNAME` / `SPRING_MAIL_PASSWORD` |
 
-SES set-up (us-east-1, account already out of the sandbox): domain identity **`sclad.mnjlabs.com`** with Easy DKIM.
-It becomes *verified* after these DNS records exist at the `mnjlabs.com` DNS host (Squarespace):
-
-| Type | Host | Value |
-|---|---|---|
-| CNAME | `ugpc7auak4oj3y4rk43gurr6beiowimn._domainkey.sclad` | `ugpc7auak4oj3y4rk43gurr6beiowimn.dkim.amazonses.com` |
-| CNAME | `rfmiih7fifaevey3ltksbqhphhu4fnwl._domainkey.sclad` | `rfmiih7fifaevey3ltksbqhphhu4fnwl.dkim.amazonses.com` |
-| CNAME | `zxwq32c7j23pwhkgmg6pcn45vlmxkukz._domainkey.sclad` | `zxwq32c7j23pwhkgmg6pcn45vlmxkukz.dkim.amazonses.com` |
-| TXT (recommended) | `_dmarc.sclad` | `v=DMARC1; p=none;` |
-
-Check: `aws sesv2 get-email-identity --email-identity sclad.mnjlabs.com --region us-east-1` → `VerifiedForSendingStatus: true`.
-Done 2026-12-12: verified, `MAIL_FROM=tally@sclad.mnjlabs.com` set (task definition `sclad:8` onward).
+SES set-up (us-east-1, account already out of the sandbox): domain identity `ashdodbonded.mnjlabs.com` with Easy DKIM.
+The three DKIM records are listed in [`deploy/aws/README.md`](deploy/aws/README.md); e-mail works once they are in the DNS.
+Check: `aws sesv2 get-email-identity --email-identity ashdodbonded.mnjlabs.com --region us-east-1` → `VerifiedForSendingStatus: true`.
 
 ### Sign-in and roles
 
@@ -442,7 +436,7 @@ Errors are RFC 7807 `ProblemDetail`, translated by `Accept-Language` (`he` defau
 | `SPRING_MAIL_HOST` | — (only for `MAIL_TRANSPORT=smtp`; e-mail is off without it) |
 | `SPRING_MAIL_PORT` | `587` (STARTTLS) |
 | `SPRING_MAIL_USERNAME` / `SPRING_MAIL_PASSWORD` | — (SMTP credentials, e.g. Amazon SES SMTP user) |
-| `MAIL_FROM` | — (sender address; e-mail is off while empty. AWS: `tally@sclad.mnjlabs.com`) |
+| `MAIL_FROM` | — (sender address; e-mail is off while empty. AWS: `tally@ashdodbonded.mnjlabs.com`) |
 
 ## Running locally
 
@@ -478,29 +472,8 @@ Change the password in the `sclad-db` Secret (or use your secret manager) before
 
 ## AWS
 
-Live at **https://sclad.mnjlabs.com** (Squarespace CNAME → shared ALB, ACM certificate via SNI) — same pattern as the
-other mnjlabs services in `us-east-1`. Alternate addresses: https://ot6uhr719b.execute-api.us-east-1.amazonaws.com
-(API Gateway HTTP API `ot6uhr719b`, proxying to CloudFront) and https://d2i99akyuwzndr.cloudfront.net (CloudFront).
-Full resource list, release command and admin password: [`deploy/aws/README.md`](deploy/aws/README.md).
-
-| Piece | Choice |
-|---|---|
-| Image | ECR `mnjlabs/sclad`, built with Jib (no Docker needed) |
-| Runtime | ECS Fargate service `sclad` on cluster `mnjlabs`, 0.5 vCPU / 1 GB, 1 task, rollback on failed deploy |
-| HTTPS / routing | CloudFront `E1I10WSWWQANMN` → ALB port 80 with secret header `X-Sclad-Origin` → rule priority 2 → `sclad-tg`. Also `mnjlabs-alb` host rule `sclad.mnjlabs.com` → `sclad-tg` (HTTP → HTTPS redirect, ACM certificate attached to the 443 listener) |
-| Database | `sclad` database + user on RDS `bearing-pg` (PostgreSQL 18) |
-| Secrets | Secrets Manager `sclad/db-password`, `sclad/admin-password` |
-| Logs | CloudWatch `/ecs/sclad` |
-
+Resources, DNS records, release and data-copy scripts: [`deploy/aws/README.md`](deploy/aws/README.md).
 Release: `deploy/aws/deploy.sh`
-
-Current release (2026-12-12): image `mnjlabs/sclad:20261212-2103`, task definition `sclad:12` (task role `sclad-task-role`),
-service worker / build `v17` (deployed 15 Dec 2026), database at Flyway `v9`. E-mail **on** through Amazon SES from `tally@sclad.mnjlabs.com`.
-`V9` (v17) deleted the columns `tally_line.qty_per_load` and `package_type.default_qty` for good, so do not roll back to v16:
-it cannot work with this database. RDS snapshot from before the change: `sclad-before-v17-20261215-2225`.
-Footer link: https://bunger.mnjlabs.com/.
-Base image: `public.ecr.aws/docker/library/eclipse-temurin:21-jre` (the official image on ECR Public — Jib pulls it
-without a Docker Hub login).
 
 ## Troubleshooting
 
@@ -513,8 +486,8 @@ without a Docker Hub login).
 | `deploy.sh`: Jib `401 Unauthorized for registry-1.docker.io` | A stale Docker Hub login in Docker Desktop's credential store — the base image now comes from ECR Public (`pom.xml`), so no Docker Hub login is needed |
 | `deploy.sh`: "text contents could not be decoded" | The AWS CLI on Windows reads `file://` JSON in the system code page — keep `task-definition.json` ASCII (Hebrew as `\u` escapes); `deploy.sh` writes it that way |
 | E-mail still opens the mail app on AWS | `MAIL_FROM` is empty until the SES domain is verified (log line `E-mail: off (transport ses)`) |
-| `E-mail failed` / 502 with SES | Domain not verified, or the From address is not `tally@sclad.mnjlabs.com` (the task-role policy allows only that address) |
-| Phone shows the old layout / app broken after a release | Fixed in `v16` (see "Releases reaching installed phones"). Check: `curl -H "If-Modified-Since: Thu, 01 Jan 1970 00:00:01 GMT" -o /dev/null -w "%{http_code}" https://sclad.mnjlabs.com/` must print `200` |
+| `E-mail failed` / 502 with SES | Domain not verified, or the From address is not `tally@ashdodbonded.mnjlabs.com` (the task-role policy allows only that address) |
+| Phone shows the old layout / app broken after a release | Fixed in `v16` (see "Releases reaching installed phones"). Check: `curl -H "If-Modified-Since: Thu, 01 Jan 1970 00:00:01 GMT" -o /dev/null -w "%{http_code}" https://ashdodbonded.mnjlabs.com/` must print `200` |
 | Package type still in Hebrew on an English / Russian screen | The type has no `name_en` / `name_ru` — fill them in ניהול → סוגי אריזה |
 | Port 8080 busy | `$env:PORT=8081; mvn spring-boot:run` |
 | Tablet still shows the list squeezed beside the form | Old cached page — the fix is in `sw.js` v8; reload once (or close and reopen the installed app) |
