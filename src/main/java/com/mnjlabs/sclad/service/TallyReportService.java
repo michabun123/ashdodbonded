@@ -130,7 +130,7 @@ public class TallyReportService {
         Map<Integer, Integer> declared = report.getSheet() == null ? Map.of()
                 : report.getSheet().getItems().stream().collect(Collectors.toMap(SheetItem::getLineNo, SheetItem::getDeclared));
         report.getLines().forEach(l -> {
-            l.setApproved(l.isApproved() && Integer.valueOf(l.total()).equals(declared.get(l.getLineNo())));
+            l.setApproved(l.isApproved() && !l.isIssue() && Integer.valueOf(l.total()).equals(declared.get(l.getLineNo())));
             l.approveBy(currentUser.username(), clock.instant());
         });
     }

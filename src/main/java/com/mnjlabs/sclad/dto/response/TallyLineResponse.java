@@ -14,10 +14,11 @@ public record TallyLineResponse(
         String note,
         boolean approved,
         String approvedBy,
-        Instant approvedAt
+        Instant approvedAt,
+        boolean issue
 ) {
     public TallyLineResponse(int lineNo, String packageType, String marks, List<Integer> counts, int total, int loads,
                              Integer pallets) {
-        this(lineNo, packageType, marks, counts, total, loads, pallets, null, false, null, null);
+        this(lineNo, packageType, marks, counts, total, loads, pallets, null, false, null, null, false);
     }
 }

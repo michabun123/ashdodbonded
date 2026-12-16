@@ -82,8 +82,8 @@ class ReportDocumentBuilderTest {
 
     @Test
     void notesOfItemsArePrintedInTheQuantityRemarks() {
-        var lines = List.of(new TallyLineResponse(1, "PAL", "A", List.of(1), 1, 1, 1, "one corner is wet", false, null, null),
-                new TallyLineResponse(3, "PAL", "C", List.of(1), 1, 1, 1, "stands at gate 4", false, null, null));
+        var lines = List.of(new TallyLineResponse(1, "PAL", "A", List.of(1), 1, 1, 1, "one corner is wet", false, null, null, false),
+                new TallyLineResponse(3, "PAL", "C", List.of(1), 1, 1, 1, "stands at gate 4", false, null, null, false));
         var remarks = List.of(new TallyRemarkResponse(1, "torn", "one is missing"));
         assertThat(ReportDocumentBuilder.withNotes(remarks, lines)).containsExactly(
                 new TallyRemarkResponse(1, "torn", "one is missing; one corner is wet"),

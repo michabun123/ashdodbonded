@@ -102,6 +102,23 @@ class SheetTallyControllerTest {
         org.assertj.core.api.Assertions.assertThat(saved.get("lines").get(0).get("approvedBy").isNull()).isTrue();
     }
 
+    @Test
+    void anItemWithARecordedProblemIsNeverApproved() throws Exception {
+        JsonNode created = demo();
+        long id = created.get("id").asLong();
+        ObjectNode body = editable(created);
+        ObjectNode first = (ObjectNode) body.get("lines").get(0);
+        first.put("issue", true).put("approved", true).put("note", "two boxes are wet").putArray("counts").add(3);   // 3 of 3
+        JsonNode line = save(id, body).get("lines").get(0);
+        org.assertj.core.api.Assertions.assertThat(line.get("issue").asBoolean()).isTrue();
+        org.assertj.core.api.Assertions.assertThat(line.get("approved").asBoolean()).isFalse();
+
+        first.put("issue", false);                                        // solved: now it can be approved
+        line = save(id, body).get("lines").get(0);
+        org.assertj.core.api.Assertions.assertThat(line.get("issue").asBoolean()).isFalse();
+        org.assertj.core.api.Assertions.assertThat(line.get("approved").asBoolean()).isTrue();
+    }
+
     private JsonNode save(long id, ObjectNode body) throws Exception {
         return json.readTree(mvc.perform(put(REPORTS + "/{id}", id).with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsString(body))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());

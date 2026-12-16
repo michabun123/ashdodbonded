@@ -54,6 +54,9 @@ public class TallyLine {
     private String approvedBy;
     private Instant approvedAt;
 
+    @Column(nullable = false)
+    private boolean issue;              // an employee recorded a problem; the note says what it is
+
     /** סה"כ of the row — the sum of all count columns. */
     public int total() {
         return counts.stream().filter(Objects::nonNull).mapToInt(Integer::intValue).sum();
@@ -84,6 +87,7 @@ public class TallyLine {
         this.pallets = other.pallets;
         this.note = other.note;
         this.approved = other.approved;         // who and when: see approveBy
+        this.issue = other.issue;
     }
 
     /** Records who approved the item, once; without an approval there is no name either. */
@@ -112,6 +116,8 @@ public class TallyLine {
     public void setNote(String note) { this.note = note; }
     public boolean isApproved() { return approved; }
     public void setApproved(boolean approved) { this.approved = approved; }
+    public boolean isIssue() { return issue; }
+    public void setIssue(boolean issue) { this.issue = issue; }
     public String getApprovedBy() { return approvedBy; }
     public Instant getApprovedAt() { return approvedAt; }
 }
