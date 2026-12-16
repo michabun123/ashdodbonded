@@ -12,6 +12,7 @@ import com.mnjlabs.sclad.exception.NotFoundException;
 import com.mnjlabs.sclad.exception.ResourceNotFoundException;
 import com.mnjlabs.sclad.mapper.SheetTallyMapper;
 import com.mnjlabs.sclad.mapper.TallyReportMapper;
+import com.mnjlabs.sclad.reader.SheetReader;
 import com.mnjlabs.sclad.repository.SheetDocumentRepository;
 import com.mnjlabs.sclad.repository.SheetTallyRepository;
 import com.mnjlabs.sclad.repository.TallyReportRepository;
@@ -103,6 +104,12 @@ public class SheetTallyService {
         } catch (IOException e) {
             throw new UncheckedIOException("The demo sheet is missing from the build", e);
         }
+    }
+
+    /** What the papers say about every item, to compare a photo with. */
+    public List<SheetReader.Candidate> candidates(Long sheetId) {
+        return find(sheetId).getItems().stream().map(i -> new SheetReader.Candidate(i.getLineNo(), i.getGoods(), i.getMarks(),
+                i.getConsignee(), i.getForwarder(), i.getItemRef(), i.getPackageCode(), i.getDeclared(), i.getWeightKg())).toList();
     }
 
     public List<SheetDocumentResponse> documents(Long sheetId) {

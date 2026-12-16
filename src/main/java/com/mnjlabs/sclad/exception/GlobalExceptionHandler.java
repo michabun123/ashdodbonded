@@ -92,6 +92,11 @@ public class GlobalExceptionHandler {
         return problem(HttpStatus.BAD_GATEWAY, ex);
     }
 
+    @ExceptionHandler(RecognitionFailedException.class)
+    ProblemDetail recognitionFailed(RecognitionFailedException ex) {
+        return problem(HttpStatus.BAD_GATEWAY, ex);
+    }
+
     @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
     ProblemDetail concurrent(ObjectOptimisticLockingFailureException ex) {
         return withCode(HttpStatus.CONFLICT, "error.report.concurrent");

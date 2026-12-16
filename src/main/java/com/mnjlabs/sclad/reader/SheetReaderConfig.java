@@ -4,6 +4,7 @@ import com.anthropic.bedrock.backends.BedrockMantleBackend;
 import com.anthropic.client.AnthropicClient;
 import com.anthropic.client.okhttp.AnthropicOkHttpClient;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.mnjlabs.sclad.dto.response.ItemRecognition;
 import com.mnjlabs.sclad.dto.response.SheetDraft;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -13,6 +14,7 @@ import org.springframework.context.annotation.Configuration;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Locale;
 
 @Configuration
 @EnableConfigurationProperties(SheetReaderProperties.class)
@@ -45,6 +47,11 @@ public class SheetReaderConfig {
 
         @Override
         public SheetDraft read(List<Page> pages) {
+            throw new SheetReadException("Automatic reading is switched off", null);
+        }
+
+        @Override
+        public ItemRecognition recognize(Page photo, List<Candidate> items, Locale locale) {
             throw new SheetReadException("Automatic reading is switched off", null);
         }
     }

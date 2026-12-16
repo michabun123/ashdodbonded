@@ -1,14 +1,17 @@
 package com.mnjlabs.sclad.controller;
 
 import com.mnjlabs.sclad.dto.request.SheetTallyRequest;
+import com.mnjlabs.sclad.dto.response.ItemRecognition;
 import com.mnjlabs.sclad.dto.response.SheetDocumentResponse;
 import com.mnjlabs.sclad.dto.response.TallyReportResponse;
 import com.mnjlabs.sclad.dto.response.SheetReading;
+import com.mnjlabs.sclad.service.ItemRecognitionService;
 import com.mnjlabs.sclad.service.SheetReadingService;
 import com.mnjlabs.sclad.service.SheetTallyService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -41,10 +44,12 @@ public class SheetTallyController {
 
     private final SheetTallyService service;
     private final SheetReadingService reading;
+    private final ItemRecognitionService recognition;
 
-    public SheetTallyController(SheetTallyService service, SheetReadingService reading) {
+    public SheetTallyController(SheetTallyService service, SheetReadingService reading, ItemRecognitionService recognition) {
         this.service = service;
         this.reading = reading;
+        this.recognition = recognition;
     }
 
     @PostMapping
@@ -80,6 +85,12 @@ public class SheetTallyController {
     @GetMapping("/readings/{id}")
     public SheetReading reading(@PathVariable String id) {
         return reading.result(id);
+    }
+
+    @PostMapping(path = "/{sheetId}/recognitions", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "Which item is on this photo (goods or label)? Up to 3 suggestions, best first. Nothing is saved")
+    public ItemRecognition recognize(@PathVariable Long sheetId, @RequestPart("file") MultipartFile photo) throws IOException {
+        return recognition.recognize(sheetId, photo.getBytes(), LocaleContextHolder.getLocale());
     }
 
     @GetMapping("/{sheetId}/documents")

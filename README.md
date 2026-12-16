@@ -159,6 +159,19 @@ Photos and PDF are sent as they are; Excel, Word, CSV and text are sent as text.
 by name. **Privacy:** with `api` or `bedrock` the customer's papers are sent to that service. Results live in memory for 15
 minutes and only for the person who asked; after a restart the files are simply read again.
 
+### Which item is this? (photo)
+
+**Try to recognize** on the Sheet Tally sends one photo of the goods or their label, together with the items of that sheet, to Claude
+(`POST /api/v1/sheets/{sheetId}/recognitions`, `ItemRecognitionService`). The answer is up to 3 items with a confidence and a reason;
+the person chooses one and its window opens. It is **only a suggestion**: nothing is counted.
+
+- The button is shown when `SHEET_READER` is `api` or `bedrock`; the model is `SHEET_READER_MODEL`, at low effort.
+- One request instead of a background job: 25 s per try and one retry stay below the 60 s of the load balancer.
+- Line numbers that are not on the sheet, and repeated ones, are dropped. Text on the photo is treated as data, never as instructions.
+- **Privacy and cost:** every photo is one paid call to that service. The app does not store the photo.
+
+A **double tap** on a card opens its line in the Tally Report; one tap opens the item window.
+
 ### A problem with an item
 
 Missing, less, more or damaged: **Report a problem** (on the card, in the item window, in the approval popup and next to the note
@@ -414,6 +427,7 @@ Base path `/api/v1/tally-reports`. Swagger UI: `http://localhost:8080/swagger-ui
 | GET | `/api/v1/sheets/{id}/documents/{documentId}` | The file itself (photo / PDF open in the browser, the rest is downloaded) |
 | GET | `/api/v1/sheets/samples/{1\|2}` | A page of the sample sheet |
 | POST | `/api/v1/sheets/readings` | Read files: multipart `file` (1–10, 45 MB together), optional `sha256` per original file. 202 `{"id":"17d7…","status":"READING","sheet":null,"error":null}`; 422 unsupported file or reading is off |
+| POST | `/api/v1/sheets/{sheetId}/recognitions` | Which item is on the photo: multipart `file` (JPEG / PNG, 8 MB). 200 `{"seen":"KIROSKAY","matches":[{"lineNo":2,"confidence":"HIGH","reason":"…"}]}`; 422 not a photo or reading is off, 502 service failed |
 | GET | `/api/v1/sheets/readings/{id}` | `status` = `READING`, `DONE` (`sheet` has the same fields as `POST /api/v1/sheets`) or `FAILED` (`error`); 404 for other users and after 15 minutes |
 
 ```json
@@ -596,6 +610,7 @@ Release: `deploy/aws/deploy.sh`
 
 ## Troubleshooting
 
+* **No "Try to recognize" button** — `SHEET_READER` is `off`. "The photo could not be compared": see the log line `Recognising an item of sheet … failed`.
 * **"Automatic reading is off" for own papers** — set `SHEET_READER`. Bedrock answers `Operation not allowed` until Amazon enables the model for the account.
 
 | Symptom | Fix |
