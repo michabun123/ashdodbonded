@@ -141,7 +141,7 @@ class TallyReportServiceTest {
         when(repository.findById(1L)).thenReturn(Optional.of(report));
         when(repository.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        TallyReportResponse closed = service.close(1L);
+        TallyReportResponse closed = service.close(1L, null);
 
         assertThat(closed.status()).isEqualTo(ReportStatus.CLOSED);
         assertThat(closed.closedDate()).isNotNull();
@@ -157,7 +157,7 @@ class TallyReportServiceTest {
         when(repository.findById(1L)).thenReturn(Optional.of(report));
         when(repository.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        TallyReportResponse res = service.close(1L);
+        TallyReportResponse res = service.close(1L, null);
 
         assertThat(res.endTime()).isEqualTo(LocalTime.of(9, 30));
         assertThat(res.closedByName()).isEqualTo("Yossi Levi");
@@ -170,7 +170,7 @@ class TallyReportServiceTest {
         TallyReport report = new TallyReport();
         mapper.apply(TestData.request(null, null, null, List.of()), report);
         when(repository.findById(1L)).thenReturn(Optional.of(report));
-        assertThatThrownBy(() -> service.close(1L)).extracting("code").isEqualTo("error.close.noLines");
+        assertThatThrownBy(() -> service.close(1L, null)).extracting("code").isEqualTo("error.close.noLines");
     }
 
     @Test

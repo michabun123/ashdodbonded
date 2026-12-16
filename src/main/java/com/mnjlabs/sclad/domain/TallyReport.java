@@ -77,6 +77,9 @@ public class TallyReport {
     private Boolean weighed;            // משקל
     private Boolean sorted;             // מיון
 
+    @Column(length = 1000)
+    private String closingNote;         // written when the tally was closed, sent to the office
+
     @OneToMany(mappedBy = "report", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("lineNo ASC")
     private List<TallyLine> lines = new ArrayList<>();
@@ -135,6 +138,9 @@ public class TallyReport {
             remarks.add(r);
         });
     }
+
+    public String getClosingNote() { return closingNote; }
+    public void setClosingNote(String closingNote) { this.closingNote = closingNote; }
 
     public boolean isClosed() {
         return status == ReportStatus.CLOSED;

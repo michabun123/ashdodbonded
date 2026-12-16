@@ -104,7 +104,7 @@ sclad/
 ├── src/main/resources/
 │   ├── application.yml, application-local.yml
 │   ├── messages.properties, messages_he|en|ru.properties
-│   ├── db/migration/V1…V13 (V4 = employees, job roles, package types, photos; V5 = e-mail address book; V6 = CTN; V7 = CRADLE; V8 = package type names in en/ru; V9 = quantity per load removed; V10 = sheet tally; V11 = longer document types; V12 = note and approval of a line; V13 = problem of a line)
+│   ├── db/migration/V1…V14 (V4 = employees, job roles, package types, photos; V5 = e-mail address book; V6 = CTN; V7 = CRADLE; V8 = package type names in en/ru; V9 = quantity per load removed; V10 = sheet tally; V11 = longer document types; V12 = note and approval of a line; V13 = problem of a line; V14 = labels, partially done, office address)
 │   ├── demo/    the 2 sample pages, their data, known-sheets.txt
 │   └── static/  **generated** by `npm run build` in ashdod-bonded-web — never edit by hand
 ├── src/test/java/...                            unit + full-stack tests
@@ -131,7 +131,7 @@ The **SHEET TALLY** is the paper that declares what is inside the container; the
 |---|---|
 | Load page ("Load Sheet Tally" in the side list) | The **2 sample pages are already chosen**, on computer and phone (they can also be saved to the device). Own files replace them: up to 10 at once, **photos, PDF, Excel, Word, CSV or text**. "Read and fill in" fills the container and the items; the clerk checks, corrects and creates both documents. Typing or **pasting rows from Excel** works without files. The container number's check digit (ISO 6346) is verified while typing. |
 | First fill of the report | container no., manifest, vessel / voyage, size, seal 1, customer = main forwarder, unloading date = today, and one line per item with its marks. Start time stays empty until the first count. The package type stays empty: the sheet says only `GC` (general cargo), the clerk picks the real one. |
-| Cards | One card per item: icon by goods, consignee, counted / declared, progress bar, kg, m³. **+1** and **All counted** work on the card itself; every count can be undone. Red = not started, yellow = in progress **or waiting for approval**, green = completed, purple = more than declared, orange = a problem was recorded; completed cards are light green as a whole and cards with a problem light orange; each state also has its own icon and word. Tap a state above the cards to filter. |
+| Cards | One card per item: icon by goods, consignee, counted / declared, progress bar, kg, m³. **+1** and **All counted** work on the card itself; every count can be undone. Red = not started, yellow = in progress **or waiting for approval**, green = completed, purple = more than declared, orange = a problem was recorded, light yellow = partially done; completed cards are light green as a whole and cards with a problem light orange; each state also has its own icon and word. Tap a state above the cards to filter. |
 | Item popup | quantity per load, loads counted (tap to remove), package type, damage text + photo (both go to the report's remarks), all details, the item's own barcode, previous / next item. |
 | Bottom | items, packages declared, counted, left, kg, m³ and the sheet's **barcode** (Code 128, same coding as on the paper, scannable from the screen). |
 | History | one box per container number with both documents and the progress. |
@@ -171,6 +171,26 @@ the note in `tally_line.note`, the photos as photos of that line.
 ### Approving an item
 
 An approved item is light green in the report table and on its card.
+
+**Labels (madbekot) come first.** The approval button works only after "Print labels": the count is in cartons, but the labels are **per pallet**:
+35 cartons as 15 + 15 + 5 are 3 pallets and 3 labels. PAL, CAGE and CRADLE get one label each; a number of pallets typed by hand wins.
+A label shows the goods, its number (2 / 3), the pallet with its content ("Pallet 2 · 15 Carton") and a barcode. This is a **simulation**: the barcodes are random and not stored,
+nothing goes to a printer, at most 200 labels are drawn. `tally_line.labels_printed` keeps the count for which labels were
+printed; another count, package type or number of pallets needs new labels and a new approval.
+
+### Partially done
+
+When less than declared is all there is, **Partially done** (card, item window, total of the report line) opens the same window in
+light yellow: labels first, and a note that is required. The item becomes light yellow and counts as finished
+(`tally_line.partial_done`). An item with nothing counted cannot be finished this way; report a problem instead.
+
+### Closing the tally and sending it to the office
+
+When the last item is finished (approved or partially done) a popup offers a note and **Save and send to the office**: the report is
+closed and e-mailed as PDF, the note is the text of the e-mail (`tally_report.closing_note`). If only the e-mail fails, the tally
+stays closed and "Send again" repeats the e-mail. "Close without sending" closes only. An item with an open problem is not finished,
+so the popup waits until the problem is solved; the normal "Close tally" button still works.
+The address is in **Admin > E-mail contacts > E-mail of the office** (ADMIN), table `app_setting`, at first `ablcl@ashdod-bonded.co.il`.
 
 
 When the count of an item reaches the declared quantity, a popup asks the employee to approve it (green button) or to go on
@@ -376,10 +396,12 @@ Base path `/api/v1/tally-reports`. Swagger UI: `http://localhost:8080/swagger-ui
 | GET | `/{id}` | Full report |
 | POST | `/` | Create (201 + `Location`) |
 | PUT | `/{id}` | Replace (DRAFT only) |
-| POST | `/{id}/close` | Close the tally (DRAFT only) |
+| POST | `/{id}/close` | Close the tally (DRAFT only). Optional body `{"note": "..."}`, up to 1000 characters |
 | DELETE | `/{id}` | Delete (DRAFT only, 204) |
 | GET | `/{id}/export?format=pdf\|docx` | File download (`Content-Disposition: attachment; filename="tally-MSKU1234567-42.pdf"`), labels in `Accept-Language`. Unknown format → 422 `error.export.format` |
 | POST | `/{id}/email` | `{"to":["manager@example.com"],"message":"optional","format":"pdf"}` → 202. 503 `error.mail.notConfigured` when SMTP is not set up, 502 `error.mail.failed` when the SMTP server refuses |
+| POST | `/{id}/send-to-office` | E-mails the PDF with the closing note to the office address; 202 |
+| PUT | `/api/v1/settings/office-email` | `{"email": "office@example.com"}` (ADMIN); empty = off |
 
 ### Sheet Tally endpoints
 
@@ -404,8 +426,8 @@ POST /api/v1/sheets
 
 The response is the normal report plus `"sheet": { "id": 1, …, "items": [ { "lineNo": 1, "declared": 3, "actual": 0, … } ] }`
 (`null` for a report started by hand). Rows of the report list carry `"sheet": { "items": 7, "completedItems": 1, "declared": 27, "actual": 7 }`
-(`completedItems` = complete **and** approved). Each entry of `lines` also has `"note": "stands at gate 4", "approved": true, "approvedBy": "anna", "approvedAt": "…", "issue": false`;
-`note`, `approved` and `issue` are sent back in `PUT /api/v1/tally-reports/{id}`, the other two are set by the server.
+(`completedItems` = complete **and** approved). Each entry of `lines` also has `"note": "stands at gate 4", "approved": true, "approvedBy": "anna", "approvedAt": "…", "issue": false, "labelsPrinted": 3, "partial": false`;
+`note`, `approved`, `issue`, `labelsPrinted` and `partial` are sent back in `PUT /api/v1/tally-reports/{id}`, the other two are set by the server.
 
 Other endpoints:
 
@@ -487,7 +509,8 @@ Errors are RFC 7807 `ProblemDetail`, translated by `Accept-Language` (`he` defau
 ## Database schema
 
 * `tally_report` — header + footer columns, `direction`, `status`, `version`, `created_at`, `updated_at`
-* `tally_line` — `report_id` FK (cascade), `line_no` 1‑15 (unique per report), `package_type`, `marks`, `counts` (`"15,15,,12"`), `pallets`, `note`, `approved`, `approved_by`, `approved_at`, `issue`
+* `tally_line` — `report_id` FK (cascade), `line_no` 1‑15 (unique per report), `package_type`, `marks`, `counts` (`"15,15,,12"`), `pallets`, `note`, `approved`, `approved_by`, `approved_at`, `issue`, `labels_printed`, `partial_done`
+* `app_setting` — `name` PK, `setting_value`; `OFFICE_EMAIL` = where finished tallies are sent
 * `app_user` — `username` (unique), `password_hash` (BCrypt), `full_name`, `role` (ADMIN/CLERK), `enabled`
 * `tally_report.created_by` / `updated_by` — usernames
 * Migrations: `V1` tables, `V2` users + audit, `V3` flexible counts (moves old `c1..c10` into `counts`)
@@ -500,6 +523,7 @@ Errors are RFC 7807 `ProblemDetail`, translated by `Accept-Language` (`he` defau
   * people columns widened: `forklift_operators`, `workers` 500 chars; `work_manager`, `storekeeper_name` 200
 * **V12:** `tally_line.note`, `approved`, `approved_by`, `approved_at`; lines that already had a count are set to approved
 * **V13:** `tally_line.issue` — a problem was recorded for the item
+* **V14:** `tally_line.labels_printed`, `partial_done`, `tally_report.closing_note`, table `app_setting`; items approved before stay approved
 * **V11:** `sheet_document.content_type` 120 chars (Excel / Word type names are long)
 * **V10:** `sheet_tally` (header of the sheet), `sheet_item` (`sheet_id` FK cascade, `line_no` unique per sheet, declared quantity, kg, m³, goods, consignee…), `sheet_document` (original papers, `file_data` BYTEA), `tally_report.sheet_id` (unique FK; deleting the report deletes the sheet and its papers)
 * **V8:** `package_type.name_en`, `name_ru` (names on English / Russian screens; empty = Hebrew name), filled for CASE, CTN, PAL, CAGE, CRADLE, DRUM

@@ -15,9 +15,11 @@ public record TallyLineRequest(
         @PositiveOrZero Integer pallets,
         @Size(max = 500) String note,
         Boolean approved,
-        Boolean issue
+        Boolean issue,
+        @PositiveOrZero Integer labelsPrinted,
+        Boolean partial
 ) {
     public TallyLineRequest(int lineNo, String packageType, String marks, List<Integer> counts, Integer pallets) {
-        this(lineNo, packageType, marks, counts, pallets, null, null, null);
+        this(lineNo, packageType, marks, counts, pallets, null, null, null, null, null);
     }
 }

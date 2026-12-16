@@ -92,11 +92,12 @@ public class TallyReportService {
      * end time = now, closing name / signature = the signed-in user, closing date = today.
      */
     @Transactional
-    public TallyReportResponse close(Long id) {
+    public TallyReportResponse close(Long id, String note) {
         TallyReport report = findEditable(id);
         if (report.getLines().isEmpty()) {
             throw new BusinessValidationException("error.close.noLines", "A tally without package lines cannot be closed");
         }
+        report.setClosingNote(note == null || note.isBlank() ? null : note.strip());
         String me = currentUser.fullName();
         if (report.getStartTime() == null) {
             report.setStartTime(nowTime());
@@ -125,12 +126,19 @@ public class TallyReportService {
         log.info("Deleted tally report id={} by={}", id, currentUser.username());
     }
 
-    /** An approval counts only for a complete item, whatever the client sends; a later change of the count removes it. */
+    /**
+     * Whatever the client sends: an approval counts only for a complete item, "partially done" only for a smaller count with a
+     * note, and both only when labels were printed for exactly this count and no problem is open. A later change of the count
+     * removes them.
+     */
     private void settleApprovals(TallyReport report) {
         Map<Integer, Integer> declared = report.getSheet() == null ? Map.of()
                 : report.getSheet().getItems().stream().collect(Collectors.toMap(SheetItem::getLineNo, SheetItem::getDeclared));
         report.getLines().forEach(l -> {
-            l.setApproved(l.isApproved() && !l.isIssue() && Integer.valueOf(l.total()).equals(declared.get(l.getLineNo())));
+            Integer expected = declared.get(l.getLineNo());
+            boolean ready = expected != null && l.hasLabels() && !l.isIssue();
+            l.setApproved(l.isApproved() && ready && l.total() == expected);
+            l.setPartialDone(l.isPartialDone() && ready && l.total() > 0 && l.total() < expected && l.getNote() != null);
             l.approveBy(currentUser.username(), clock.instant());
         });
     }

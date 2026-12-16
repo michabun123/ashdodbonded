@@ -71,7 +71,7 @@ public class TallyReportMapper {
                 lines.stream().mapToInt(TallyLineResponse::total).sum(),
                 r.getLines().stream().map(TallyLine::getPallets).filter(Objects::nonNull).mapToInt(Integer::intValue).sum(),
                 r.getCreatedAt(), r.getUpdatedAt(), r.getCreatedBy(), r.getUpdatedBy(),
-                sheets.toResponse(r));
+                sheets.toResponse(r), r.getClosingNote());
     }
 
     public TallyReportSummary toSummary(TallyReport r) {
@@ -90,6 +90,8 @@ public class TallyReportMapper {
         l.setNote(trim(req.note()));
         l.setApproved(Boolean.TRUE.equals(req.approved()));
         l.setIssue(Boolean.TRUE.equals(req.issue()));
+        l.setLabelsPrinted(req.labelsPrinted());
+        l.setPartialDone(Boolean.TRUE.equals(req.partial()));
         return l;
     }
 
@@ -104,7 +106,7 @@ public class TallyReportMapper {
     private TallyLineResponse toLineResponse(TallyLine l) {
         return new TallyLineResponse(l.getLineNo(), l.getPackageType(), l.getMarks(), l.getCounts(), l.total(),
                 l.loads(), l.getPallets(), l.getNote(), l.isApproved(), l.getApprovedBy(), l.getApprovedAt(),
-                l.isIssue());
+                l.isIssue(), l.getLabelsPrinted(), l.isPartialDone());
     }
 
     private static <T> List<T> nullSafe(List<T> list) {

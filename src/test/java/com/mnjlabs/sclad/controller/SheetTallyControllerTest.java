@@ -86,8 +86,8 @@ class SheetTallyControllerTest {
         long id = created.get("id").asLong();
         ObjectNode body = editable(created);
         ObjectNode first = (ObjectNode) body.get("lines").get(0), second = (ObjectNode) body.get("lines").get(1);
-        first.put("approved", true).put("note", " stands at gate 4 ").putArray("counts").add(3);      // 3 of 3
-        second.put("approved", true).putArray("counts").add(3);                                       // 3 of 4: refused
+        first.put("approved", true).put("labelsPrinted", 3).put("note", " stands at gate 4 ").putArray("counts").add(3);      // 3 of 3
+        second.put("approved", true).put("labelsPrinted", 3).putArray("counts").add(3);                                       // 3 of 4: refused
         JsonNode saved = save(id, body);
         org.assertj.core.api.Assertions.assertThat(saved.get("lines").get(0).get("approved").asBoolean()).isTrue();
         org.assertj.core.api.Assertions.assertThat(saved.get("lines").get(0).get("approvedBy").asText()).isEqualTo("clerk1");
@@ -108,7 +108,7 @@ class SheetTallyControllerTest {
         long id = created.get("id").asLong();
         ObjectNode body = editable(created);
         ObjectNode first = (ObjectNode) body.get("lines").get(0);
-        first.put("issue", true).put("approved", true).put("note", "two boxes are wet").putArray("counts").add(3);   // 3 of 3
+        first.put("issue", true).put("approved", true).put("labelsPrinted", 3).put("note", "two boxes are wet").putArray("counts").add(3);   // 3 of 3
         JsonNode line = save(id, body).get("lines").get(0);
         org.assertj.core.api.Assertions.assertThat(line.get("issue").asBoolean()).isTrue();
         org.assertj.core.api.Assertions.assertThat(line.get("approved").asBoolean()).isFalse();
@@ -117,6 +117,40 @@ class SheetTallyControllerTest {
         line = save(id, body).get("lines").get(0);
         org.assertj.core.api.Assertions.assertThat(line.get("issue").asBoolean()).isFalse();
         org.assertj.core.api.Assertions.assertThat(line.get("approved").asBoolean()).isTrue();
+    }
+
+    @Test
+    void approvalNeedsLabelsForExactlyTheCountedPackages() throws Exception {
+        JsonNode created = demo();
+        long id = created.get("id").asLong();
+        ObjectNode body = editable(created);
+        ObjectNode first = (ObjectNode) body.get("lines").get(0);
+        first.put("approved", true).putArray("counts").add(3);                          // 3 of 3, nothing printed
+        org.assertj.core.api.Assertions.assertThat(save(id, body).get("lines").get(0).get("approved").asBoolean()).isFalse();
+        first.put("labelsPrinted", 2);
+        org.assertj.core.api.Assertions.assertThat(save(id, body).get("lines").get(0).get("approved").asBoolean()).isFalse();
+        first.put("labelsPrinted", 3);
+        org.assertj.core.api.Assertions.assertThat(save(id, body).get("lines").get(0).get("approved").asBoolean()).isTrue();
+        first.remove("labelsPrinted");                                                  // an app opened before the release
+        org.assertj.core.api.Assertions.assertThat(save(id, body).get("lines").get(0).get("approved").asBoolean()).isTrue();
+    }
+
+    @Test
+    void partiallyDoneNeedsANoteAndLabelsAndCountsAsFinished() throws Exception {
+        JsonNode created = demo();
+        long id = created.get("id").asLong();
+        ObjectNode body = editable(created);
+        ObjectNode second = (ObjectNode) body.get("lines").get(1);
+        second.put("partial", true).put("labelsPrinted", 3).putArray("counts").add(3);  // 3 of 4, no note
+        org.assertj.core.api.Assertions.assertThat(save(id, body).get("lines").get(1).get("partial").asBoolean()).isFalse();
+        second.put("note", "one did not arrive");
+        JsonNode line = save(id, body).get("lines").get(1);
+        org.assertj.core.api.Assertions.assertThat(line.get("partial").asBoolean()).isTrue();
+        org.assertj.core.api.Assertions.assertThat(line.get("approvedBy").asText()).isEqualTo("clerk1");
+        mvc.perform(get(REPORTS).param("q", "msnu-533852").param("size", "100"))
+                .andExpect(jsonPath("$.content[?(@.id == " + id + ")].sheet.completedItems").value(1));
+        second.put("labelsPrinted", 4).putArray("counts").add(4);                       // complete: not partial any more
+        org.assertj.core.api.Assertions.assertThat(save(id, body).get("lines").get(1).get("partial").asBoolean()).isFalse();
     }
 
     private JsonNode save(long id, ObjectNode body) throws Exception {

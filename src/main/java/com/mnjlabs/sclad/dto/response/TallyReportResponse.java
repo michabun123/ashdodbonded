@@ -44,6 +44,7 @@ public record TallyReportResponse(
         Instant updatedAt,
         String createdBy,
         String updatedBy,
-        SheetTallyResponse sheet
+        SheetTallyResponse sheet,
+        String closingNote
 ) {
 }

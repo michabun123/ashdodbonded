@@ -83,10 +83,12 @@ public class SheetTallyMapper {
         }
         List<SheetItem> items = report.getSheet().getItems();
         Map<Integer, Integer> counted = counted(report);
+        Set<Integer> partial = report.getLines().stream().filter(TallyLine::isPartialDone).map(TallyLine::getLineNo)
+                .collect(Collectors.toSet());
         Set<Integer> approved = report.getLines().stream().filter(TallyLine::isApproved).map(TallyLine::getLineNo)
                 .collect(Collectors.toSet());
         return new SheetProgress(items.size(),
-                (int) items.stream().filter(i -> approved.contains(i.getLineNo())
+                (int) items.stream().filter(i -> partial.contains(i.getLineNo()) || approved.contains(i.getLineNo())
                         && counted.getOrDefault(i.getLineNo(), 0) == i.getDeclared()).count(),
                 items.stream().mapToInt(SheetItem::getDeclared).sum(),
                 items.stream().mapToInt(i -> counted.getOrDefault(i.getLineNo(), 0)).sum());

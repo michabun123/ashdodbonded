@@ -1,5 +1,6 @@
 package com.mnjlabs.sclad.controller;
 
+import com.mnjlabs.sclad.dto.request.CloseRequest;
 import com.mnjlabs.sclad.dto.request.TallyReportRequest;
 import com.mnjlabs.sclad.dto.response.TallyReportResponse;
 import com.mnjlabs.sclad.dto.response.TallyReportSummary;
@@ -8,6 +9,7 @@ import com.mnjlabs.sclad.export.ExportedFile;
 import com.mnjlabs.sclad.export.ReportExportService;
 import com.mnjlabs.sclad.mail.ReportEmailRequest;
 import com.mnjlabs.sclad.mail.ReportMailService;
+import com.mnjlabs.sclad.service.OfficeService;
 import com.mnjlabs.sclad.service.TallyReportService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -42,11 +44,14 @@ public class TallyReportController {
     private final TallyReportService service;
     private final ReportExportService exports;
     private final ReportMailService mail;
+    private final OfficeService office;
 
-    public TallyReportController(TallyReportService service, ReportExportService exports, ReportMailService mail) {
+    public TallyReportController(TallyReportService service, ReportExportService exports, ReportMailService mail,
+                                 OfficeService office) {
         this.service = service;
         this.exports = exports;
         this.mail = mail;
+        this.office = office;
     }
 
     @GetMapping
@@ -76,8 +81,15 @@ public class TallyReportController {
 
     @PostMapping("/{id}/close")
     @Operation(summary = "Close the tally (סגירת טאלי) — the report becomes read-only")
-    public TallyReportResponse close(@PathVariable Long id) {
-        return service.close(id);
+    public TallyReportResponse close(@PathVariable Long id, @Valid @RequestBody(required = false) CloseRequest request) {
+        return service.close(id, request == null ? null : request.note());
+    }
+
+    @PostMapping("/{id}/send-to-office")
+    @Operation(summary = "E-mail the report as PDF, with its closing note, to the office address of the settings")
+    public ResponseEntity<Void> sendToOffice(@PathVariable Long id, Locale locale) {
+        office.send(id, locale);
+        return ResponseEntity.accepted().build();
     }
 
     @GetMapping("/{id}/export")

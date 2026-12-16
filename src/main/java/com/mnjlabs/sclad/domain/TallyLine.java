@@ -57,6 +57,11 @@ public class TallyLine {
     @Column(nullable = false)
     private boolean issue;              // an employee recorded a problem; the note says what it is
 
+    private Integer labelsPrinted;      // the count labels (one per pallet) were printed for; valid only while it is the same
+
+    @Column(nullable = false)
+    private boolean partialDone;        // finished with less than declared; the note says why
+
     /** סה"כ of the row — the sum of all count columns. */
     public int total() {
         return counts.stream().filter(Objects::nonNull).mapToInt(Integer::intValue).sum();
@@ -88,11 +93,20 @@ public class TallyLine {
         this.note = other.note;
         this.approved = other.approved;         // who and when: see approveBy
         this.issue = other.issue;
+        this.partialDone = other.partialDone;
+        if (other.labelsPrinted != null) {      // an app opened before this release does not send it
+            this.labelsPrinted = other.labelsPrinted;
+        }
     }
 
-    /** Records who approved the item, once; without an approval there is no name either. */
+    /** Labels were printed for the present count. */
+    public boolean hasLabels() {
+        return labelsPrinted != null && labelsPrinted == total();
+    }
+
+    /** Records who approved the item (or finished it partially), once; without an approval there is no name either. */
     public void approveBy(String username, Instant now) {
-        if (!approved) {
+        if (!approved && !partialDone) {
             approvedBy = null;
             approvedAt = null;
         } else if (approvedBy == null) {
@@ -118,6 +132,10 @@ public class TallyLine {
     public void setApproved(boolean approved) { this.approved = approved; }
     public boolean isIssue() { return issue; }
     public void setIssue(boolean issue) { this.issue = issue; }
+    public Integer getLabelsPrinted() { return labelsPrinted; }
+    public void setLabelsPrinted(Integer labelsPrinted) { this.labelsPrinted = labelsPrinted; }
+    public boolean isPartialDone() { return partialDone; }
+    public void setPartialDone(boolean partialDone) { this.partialDone = partialDone; }
     public String getApprovedBy() { return approvedBy; }
     public Instant getApprovedAt() { return approvedAt; }
 }
