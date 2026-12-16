@@ -2,7 +2,7 @@
   "containerDefinitions": [
     {
       "name": "ashdod-bonded",
-      "image": "876762733422.dkr.ecr.us-east-1.amazonaws.com/mnjlabs/ashdod-bonded:20261216-0327",
+      "image": "876762733422.dkr.ecr.us-east-1.amazonaws.com/mnjlabs/ashdod-bonded:20261216-0347",
       "cpu": 0,
       "portMappings": [
         {
