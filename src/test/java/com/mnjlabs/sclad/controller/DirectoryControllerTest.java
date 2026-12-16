@@ -158,6 +158,40 @@ class DirectoryControllerTest {
                 .andExpect(status().isForbidden());
     }
 
+    @Test
+    void everyUserCanAddAPersonToTheRoleOfAReportField() throws Exception {
+        var clerk = user("clerk1").roles("CLERK");
+        String path = "/api/v1/employees/from-report";
+        String added = mvc.perform(post(path).with(clerk).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content(body(Map.of("fullName", " Igor,  Levin ", "reportField", "FORKLIFT_OPERATORS"))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.fullName").value("Igor Levin"))
+                .andExpect(jsonPath("$.active").value(true))
+                .andExpect(jsonPath("$.roleIds.length()").value(1))
+                .andReturn().getResponse().getContentAsString();
+        long id = json.readTree(added).get("id").asLong();
+
+        // the same person in another field: one employee with two roles, not two employees
+        mvc.perform(post(path).with(clerk).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content(body(Map.of("fullName", "igor levin", "reportField", "WORKERS"))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(id))
+                .andExpect(jsonPath("$.roleIds.length()").value(2));
+
+        // switched off by the admin: a clerk cannot bring the person back
+        mvc.perform(put("/api/v1/employees/{id}", id).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content(body(Map.of("fullName", "Igor Levin", "active", false)))).andExpect(status().isOk());
+        mvc.perform(post(path).with(clerk).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content(body(Map.of("fullName", "Igor Levin", "reportField", "WORKERS"))))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("error.employee.inactive"));
+
+        for (Map<String, String> bad : List.of(Map.of("fullName", " ", "reportField", "WORKERS"), Map.of("fullName", "Avi"))) {
+            mvc.perform(post(path).with(clerk).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(body(bad)))
+                    .andExpect(status().isBadRequest());
+        }
+    }
+
     private long createRole(String name, String field) throws Exception {
         String res = mvc.perform(post("/api/v1/job-roles").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                         .content(body(Map.of("name", name, "icon", "badge", "reportField", field))))

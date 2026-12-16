@@ -6,11 +6,11 @@
  *  - GET /api/**: network first, the last copy offline. Sign-in and users are never saved.
  *  - POST/PUT/DELETE: network only; the app keeps unsent counts on the device itself.
  */
-const VERSION = 'v25-b895bb6d';
+const VERSION = 'v26-875c47e4';
 const SHELL = `sclad-shell-${VERSION}`;
 const API = `sclad-api-${VERSION}`;
 const FONTS = 'sclad-fonts';
-const SHELL_FILES = ['/', '/index.html', '/assets/index-6_SoWof6.js', '/assets/index-DnyxvCrm.css', '/manifest.webmanifest', '/theme-init.js', '/icons/apple-touch-icon.png', '/icons/favicon-32.png', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/maskable-512.png', '/flags/en.svg', '/flags/he.svg', '/flags/ru.svg'];
+const SHELL_FILES = ['/', '/index.html', '/assets/index-DplKHqq7.js', '/assets/index-gYx643GN.css', '/manifest.webmanifest', '/theme-init.js', '/icons/apple-touch-icon.png', '/icons/favicon-32.png', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/maskable-512.png', '/flags/en.svg', '/flags/he.svg', '/flags/ru.svg'];
 
 self.addEventListener('install', e => {
     // cache: 'reload' - never fill the new cache from the browser's HTTP cache (could be the previous release)

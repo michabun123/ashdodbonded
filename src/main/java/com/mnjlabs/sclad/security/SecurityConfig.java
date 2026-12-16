@@ -85,6 +85,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/me").permitAll()
                         .requestMatchers("/api/v1/users/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, DIRECTORY).authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/employees/from-report").authenticated()
                         .requestMatchers(DIRECTORY).hasRole("ADMIN")
                         .requestMatchers("/api/**").authenticated()
                         .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").hasRole("ADMIN")

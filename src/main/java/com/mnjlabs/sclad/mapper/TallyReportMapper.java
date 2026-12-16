@@ -87,6 +87,8 @@ public class TallyReportMapper {
         l.setMarks(trim(req.marks()));
         l.setCounts(req.counts());
         l.setPallets(req.pallets());
+        l.setNote(trim(req.note()));
+        l.setApproved(Boolean.TRUE.equals(req.approved()));
         return l;
     }
 
@@ -100,7 +102,7 @@ public class TallyReportMapper {
 
     private TallyLineResponse toLineResponse(TallyLine l) {
         return new TallyLineResponse(l.getLineNo(), l.getPackageType(), l.getMarks(), l.getCounts(), l.total(),
-                l.loads(), l.getPallets());
+                l.loads(), l.getPallets(), l.getNote(), l.isApproved(), l.getApprovedBy(), l.getApprovedAt());
     }
 
     private static <T> List<T> nullSafe(List<T> list) {

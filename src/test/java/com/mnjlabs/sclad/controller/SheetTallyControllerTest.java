@@ -77,7 +77,34 @@ class SheetTallyControllerTest {
             if (r.get("id").asLong() == id) mine = r.get("sheet");
         }
         org.assertj.core.api.Assertions.assertThat(mine).isEqualTo(
-                json.readTree("{\"items\":7,\"completedItems\":1,\"declared\":27,\"actual\":7}"));
+                json.readTree("{\"items\":7,\"completedItems\":0,\"declared\":27,\"actual\":7}"));      // counted, not approved yet
+    }
+
+    @Test
+    void anItemIsCompletedByItsApprovalAndOnlyWhileTheCountIsRight() throws Exception {
+        JsonNode created = demo();
+        long id = created.get("id").asLong();
+        ObjectNode body = editable(created);
+        ObjectNode first = (ObjectNode) body.get("lines").get(0), second = (ObjectNode) body.get("lines").get(1);
+        first.put("approved", true).put("note", " stands at gate 4 ").putArray("counts").add(3);      // 3 of 3
+        second.put("approved", true).putArray("counts").add(3);                                       // 3 of 4: refused
+        JsonNode saved = save(id, body);
+        org.assertj.core.api.Assertions.assertThat(saved.get("lines").get(0).get("approved").asBoolean()).isTrue();
+        org.assertj.core.api.Assertions.assertThat(saved.get("lines").get(0).get("approvedBy").asText()).isEqualTo("clerk1");
+        org.assertj.core.api.Assertions.assertThat(saved.get("lines").get(0).get("note").asText()).isEqualTo("stands at gate 4");
+        org.assertj.core.api.Assertions.assertThat(saved.get("lines").get(1).get("approved").asBoolean()).isFalse();
+        mvc.perform(get(REPORTS).param("q", "msnu-533852").param("size", "100"))
+                .andExpect(jsonPath("$.content[?(@.id == " + id + ")].sheet.completedItems").value(1));
+
+        first.putArray("counts").add(2);                                  // changed afterwards
+        saved = save(id, body);
+        org.assertj.core.api.Assertions.assertThat(saved.get("lines").get(0).get("approved").asBoolean()).isFalse();
+        org.assertj.core.api.Assertions.assertThat(saved.get("lines").get(0).get("approvedBy").isNull()).isTrue();
+    }
+
+    private JsonNode save(long id, ObjectNode body) throws Exception {
+        return json.readTree(mvc.perform(put(REPORTS + "/{id}", id).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(body))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
     }
 
     @Test

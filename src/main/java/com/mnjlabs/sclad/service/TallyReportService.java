@@ -1,6 +1,7 @@
 package com.mnjlabs.sclad.service;
 
 import com.mnjlabs.sclad.domain.ReportStatus;
+import com.mnjlabs.sclad.domain.SheetItem;
 import com.mnjlabs.sclad.domain.TallyReport;
 import com.mnjlabs.sclad.dto.request.TallyReportRequest;
 import com.mnjlabs.sclad.dto.response.TallyReportResponse;
@@ -25,7 +26,9 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 @Transactional(readOnly = true)
@@ -64,6 +67,7 @@ public class TallyReportService {
         validate(request);
         TallyReport report = new TallyReport();
         mapper.apply(request, report);
+        settleApprovals(report);
         autoFillOnCreate(report);
         report.setCreatedBy(currentUser.username());
         report.setUpdatedBy(currentUser.username());
@@ -77,6 +81,7 @@ public class TallyReportService {
         TallyReport report = findEditable(id);
         validate(request);
         mapper.apply(request, report);
+        settleApprovals(report);
         report.setUpdatedBy(currentUser.username());
         log.info("Updated tally report id={} by={}", id, report.getUpdatedBy());
         return mapper.toResponse(repository.saveAndFlush(report));
@@ -118,6 +123,16 @@ public class TallyReportService {
     public void delete(Long id) {
         repository.delete(findEditable(id));
         log.info("Deleted tally report id={} by={}", id, currentUser.username());
+    }
+
+    /** An approval counts only for a complete item, whatever the client sends; a later change of the count removes it. */
+    private void settleApprovals(TallyReport report) {
+        Map<Integer, Integer> declared = report.getSheet() == null ? Map.of()
+                : report.getSheet().getItems().stream().collect(Collectors.toMap(SheetItem::getLineNo, SheetItem::getDeclared));
+        report.getLines().forEach(l -> {
+            l.setApproved(l.isApproved() && Integer.valueOf(l.total()).equals(declared.get(l.getLineNo())));
+            l.approveBy(currentUser.username(), clock.instant());
+        });
     }
 
     private TallyReport find(Long id) {

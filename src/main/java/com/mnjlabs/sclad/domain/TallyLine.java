@@ -11,6 +11,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -44,6 +45,15 @@ public class TallyLine {
 
     private Integer pallets;            // משטחי מסוף / כלובים
 
+    @Column(length = 500)
+    private String note;                // הערה לפריט
+
+    @Column(nullable = false)
+    private boolean approved;           // an employee confirmed that the item is complete
+    @Column(length = 100)
+    private String approvedBy;
+    private Instant approvedAt;
+
     /** סה"כ of the row — the sum of all count columns. */
     public int total() {
         return counts.stream().filter(Objects::nonNull).mapToInt(Integer::intValue).sum();
@@ -72,6 +82,19 @@ public class TallyLine {
         this.marks = other.marks;
         setCounts(other.counts);
         this.pallets = other.pallets;
+        this.note = other.note;
+        this.approved = other.approved;         // who and when: see approveBy
+    }
+
+    /** Records who approved the item, once; without an approval there is no name either. */
+    public void approveBy(String username, Instant now) {
+        if (!approved) {
+            approvedBy = null;
+            approvedAt = null;
+        } else if (approvedBy == null) {
+            approvedBy = username;
+            approvedAt = now;
+        }
     }
 
     public Long getId() { return id; }
@@ -85,4 +108,10 @@ public class TallyLine {
     public void setMarks(String marks) { this.marks = marks; }
     public Integer getPallets() { return pallets; }
     public void setPallets(Integer pallets) { this.pallets = pallets; }
+    public String getNote() { return note; }
+    public void setNote(String note) { this.note = note; }
+    public boolean isApproved() { return approved; }
+    public void setApproved(boolean approved) { this.approved = approved; }
+    public String getApprovedBy() { return approvedBy; }
+    public Instant getApprovedAt() { return approvedAt; }
 }

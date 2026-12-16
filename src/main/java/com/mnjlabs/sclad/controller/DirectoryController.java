@@ -1,6 +1,7 @@
 package com.mnjlabs.sclad.controller;
 
 import com.mnjlabs.sclad.dto.request.EmployeeRequest;
+import com.mnjlabs.sclad.dto.request.FieldEmployeeRequest;
 import com.mnjlabs.sclad.dto.request.JobRoleRequest;
 import com.mnjlabs.sclad.dto.request.PackageTypeRequest;
 import com.mnjlabs.sclad.dto.response.EmployeeResponse;
@@ -27,7 +28,8 @@ import java.util.List;
 
 /**
  * Admin-managed lists: job roles, employees and package types.
- * Reading is open to every signed-in user (the form needs them); changes need ADMIN (see SecurityConfig).
+ * Reading is open to every signed-in user (the form needs them); changes need ADMIN (see SecurityConfig). The one exception
+ * is {@code /employees/from-report}: a name typed into a report field can be added to that field's role by everyone.
  */
 @RestController
 @RequestMapping("/api/v1")
@@ -79,6 +81,13 @@ public class DirectoryController {
     @ResponseStatus(HttpStatus.CREATED)
     public EmployeeResponse createEmployee(@Valid @RequestBody EmployeeRequest req) {
         return employees.create(req);
+    }
+
+    @PostMapping("/employees/from-report")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Add a name typed into a people field to the role of that field (every signed-in user)")
+    public EmployeeResponse addEmployeeFromReport(@Valid @RequestBody FieldEmployeeRequest req) {
+        return employees.addToField(req);
     }
 
     @PutMapping("/employees/{id}")

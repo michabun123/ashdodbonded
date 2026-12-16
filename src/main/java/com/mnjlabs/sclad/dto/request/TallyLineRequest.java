@@ -12,6 +12,11 @@ public record TallyLineRequest(
         @Size(max = 50) String packageType,
         @Size(max = 255) String marks,
         @Size(max = 100) List<@PositiveOrZero Integer> counts,
-        @PositiveOrZero Integer pallets
+        @PositiveOrZero Integer pallets,
+        @Size(max = 500) String note,
+        Boolean approved
 ) {
+    public TallyLineRequest(int lineNo, String packageType, String marks, List<Integer> counts, Integer pallets) {
+        this(lineNo, packageType, marks, counts, pallets, null, null);
+    }
 }

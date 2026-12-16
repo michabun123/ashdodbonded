@@ -1,5 +1,6 @@
 package com.mnjlabs.sclad.dto.response;
 
+import java.time.Instant;
 import java.util.List;
 
 public record TallyLineResponse(
@@ -9,6 +10,14 @@ public record TallyLineResponse(
         List<Integer> counts,
         int total,
         int loads,
-        Integer pallets
+        Integer pallets,
+        String note,
+        boolean approved,
+        String approvedBy,
+        Instant approvedAt
 ) {
+    public TallyLineResponse(int lineNo, String packageType, String marks, List<Integer> counts, int total, int loads,
+                             Integer pallets) {
+        this(lineNo, packageType, marks, counts, total, loads, pallets, null, false, null, null);
+    }
 }

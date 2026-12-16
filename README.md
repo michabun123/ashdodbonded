@@ -18,7 +18,7 @@ tally is closed.
   An **eye button** shows / hides the password while typing (sign-in and "add user"); it always goes back to hidden after sign-in or sign-out.
 * **One layout for phone, tablet and desktop** (same screens and buttons everywhere, see [Responsive layout](#responsive-layout)).
 * **Automatic tally:** package type from a list (CASE / PAL / CAGE), type the real number of packages of each load (loads may differ: 32, 34, 29),
-  count columns grow as loads come in, pallets = loads, start/end time, names and dates fill in by themselves.
+  a line with more than 10 loads continues in a new row of ten, pallets = loads, start/end time, names and dates fill in by themselves.
 * **Export & share:** download the report as **PDF** or **Word (DOCX)** in the screen language (Hebrew right-to-left),
   send it by **WhatsApp** (phones attach the PDF through the share sheet) or **e-mail** — see [Send by e-mail](#send-by-e-mail).
 * **Printed like the paper form:** PDF and Word are always **A4 portrait** with the layout of the paper TALLY REPORT
@@ -104,7 +104,7 @@ sclad/
 ├── src/main/resources/
 │   ├── application.yml, application-local.yml
 │   ├── messages.properties, messages_he|en|ru.properties
-│   ├── db/migration/V1…V11 (V4 = employees, job roles, package types, photos; V5 = e-mail address book; V6 = CTN; V7 = CRADLE; V8 = package type names in en/ru; V9 = quantity per load removed; V10 = sheet tally; V11 = longer document types)
+│   ├── db/migration/V1…V12 (V4 = employees, job roles, package types, photos; V5 = e-mail address book; V6 = CTN; V7 = CRADLE; V8 = package type names in en/ru; V9 = quantity per load removed; V10 = sheet tally; V11 = longer document types; V12 = note and approval of a line)
 │   ├── demo/    the 2 sample pages, their data, known-sheets.txt
 │   └── static/  **generated** by `npm run build` in ashdod-bonded-web — never edit by hand
 ├── src/test/java/...                            unit + full-stack tests
@@ -131,7 +131,7 @@ The **SHEET TALLY** is the paper that declares what is inside the container; the
 |---|---|
 | Load page ("Load Sheet Tally" in the side list) | The **2 sample pages are already chosen**, on computer and phone (they can also be saved to the device). Own files replace them: up to 10 at once, **photos, PDF, Excel, Word, CSV or text**. "Read and fill in" fills the container and the items; the clerk checks, corrects and creates both documents. Typing or **pasting rows from Excel** works without files. The container number's check digit (ISO 6346) is verified while typing. |
 | First fill of the report | container no., manifest, vessel / voyage, size, seal 1, customer = main forwarder, unloading date = today, and one line per item with its marks. Start time stays empty until the first count. The package type stays empty: the sheet says only `GC` (general cargo), the clerk picks the real one. |
-| Cards | One card per item: icon by goods, consignee, counted / declared, progress bar, kg, m³. **+1** and **All counted** work on the card itself; every count can be undone. Red = not started, yellow = in progress, green = completed, purple = more than declared; each state also has its own icon and word. Tap a state above the cards to filter. |
+| Cards | One card per item: icon by goods, consignee, counted / declared, progress bar, kg, m³. **+1** and **All counted** work on the card itself; every count can be undone. Red = not started, yellow = in progress **or waiting for approval**, green = completed, purple = more than declared; each state also has its own icon and word. Tap a state above the cards to filter. |
 | Item popup | quantity per load, loads counted (tap to remove), package type, damage text + photo (both go to the report's remarks), all details, the item's own barcode, previous / next item. |
 | Bottom | items, packages declared, counted, left, kg, m³ and the sheet's **barcode** (Code 128, same coding as on the paper, scannable from the screen). |
 | History | one box per container number with both documents and the progress. |
@@ -159,18 +159,28 @@ Photos and PDF are sent as they are; Excel, Word, CSV and text are sent as text.
 by name. **Privacy:** with `api` or `bedrock` the customer's papers are sent to that service. Results live in memory for 15
 minutes and only for the person who asked; after a restart the files are simply read again.
 
+### Approving an item
+
+When the count of an item reaches the declared quantity, a popup asks the employee to approve it (green button) or to go on
+("Not yet"). The item is **completed** (green) only after the approval; until then it waits, with an Approve button on its card,
+in its window and in the total of its report line. `tally_line.approved`, `approved_by`, `approved_at` keep who approved and when.
+The server accepts an approval only while the count equals the declared quantity (`TallyReportService.settleApprovals`), so
+changing the count removes it. Closing a tally warns about items that are not approved. Items counted before V12 were approved by the migration.
+
 ### Automatic tally
 
 | What | How |
 |---|---|
 | Package type | Drop-down of the **active** package types from the `package_type` table (managed in ניהול → סוגי אריזה; seeded CASE ארגז, CTN קרטון (V6), PAL משטח, CAGE כלוב, CRADLE עריסה (V7); the **📚 Package types guide** button above the lines (and the ? in the column title) opens a picture guide of CTN, CASE, PAL and CRADLE for new employees; names follow the screen language — admins set the English / Russian names in ניהול → סוגי אריזה), shown as `CODE · name`. First type is pre-selected; choosing a type with its own default quantity (e.g. DRUM = 6) sets the line's quantity per load. Unknown codes are rejected (422); a deactivated type stays valid on old reports. |
-| Counting | Type the number of packages of each load into its own column; every load may have a different number. The **+** button jumps to the next empty column. |
-| Columns | Start at 10 (like the paper); a new column opens when any line reaches the last one, up to 40. Stored as `counts` = `"15,15,,12"`. |
+| Counting | Type the number of packages of each load into its own column; every load may have a different number. The **+** button counts one more pallet / cage / cradle at once; for other types it opens the next empty cell, which blinks, and says what to type (no number is invented). |
+| Columns | 10, like the paper. When all ten of a line are filled, **this line** gets a second row of ten and the lines below move down; up to 40 loads (4 rows). Stored as `counts` = `"15,15,,12"`. |
+| Notes | A free note per item (`tally_line.note`, 500 characters), typed in the table or in the item window, shown on the item card. In PDF / Word it is printed in the quantity remark of the same line, because the paper form has no column for it. |
 | Pallets / cages | = number of loads on the line, until typed by hand. |
 | Totals | Row total, grand total, total pallets and loads update live. |
 | New report | page 1/1, unloading date = today, storekeeper = signed-in user, start time = now (server, Israel time). |
 | Close tally | end time = now, closing name + signature = signed-in user, closing date = today — only what is still empty. |
 | People | מנהל עבודה / שם מחסנאי take one name, מלגזן/ים / פועלים several. Suggestions = active employees whose job role has that `reportField`; typing also finds the others. Saved as plain text (`"אבי כהן, משה לוי"`), so a report never changes when an employee is renamed or deleted later. |
+| New employee from the field | A typed name that is not an employee yet can be kept for this report only, or added to the employees with the role of that field ("Add … to the employees" in the list, or the green person button on the name). Every signed-in user may do this; changing, switching off and deleting employees stays with the admin. |
 | Photos | Up to `MAX_PHOTOS` (30) per report, JPEG/PNG, ≤8 MB upload; the server re-checks the file type by its bytes and shrinks anything over 2560 px. Closed reports are read-only (409). |
 | Night shifts | End time may be earlier than start time (past midnight). |
 
@@ -381,7 +391,9 @@ POST /api/v1/sheets
 ```
 
 The response is the normal report plus `"sheet": { "id": 1, …, "items": [ { "lineNo": 1, "declared": 3, "actual": 0, … } ] }`
-(`null` for a report started by hand). Rows of the report list carry `"sheet": { "items": 7, "completedItems": 1, "declared": 27, "actual": 7 }`.
+(`null` for a report started by hand). Rows of the report list carry `"sheet": { "items": 7, "completedItems": 1, "declared": 27, "actual": 7 }`
+(`completedItems` = complete **and** approved). Each entry of `lines` also has `"note": "stands at gate 4", "approved": true, "approvedBy": "anna", "approvedAt": "…"`;
+`note` and `approved` are sent back in `PUT /api/v1/tally-reports/{id}`, the other two are set by the server.
 
 Other endpoints:
 
@@ -396,6 +408,7 @@ Other endpoints:
 | PUT | `/api/v1/users/{id}` | ADMIN | `{"fullName","role","enabled","password"(optional)}` |
 | GET | `/api/v1/employees` | signed in | `[{"id":3,"fullName":"משה לוי","phone":"052-2223344","active":true,"roleIds":[3,4],"createdAt":"…"}]` |
 | POST / PUT | `/api/v1/employees`, `/{id}` | ADMIN | `{"fullName":"משה לוי","phone":"052-2223344","roleIds":[3,4],"active":true}` → 201 / 200; 409 `error.employee.exists`, 404 unknown role |
+| POST | `/api/v1/employees/from-report` | signed in | `{"fullName":"Igor Levin","reportField":"FORKLIFT_OPERATORS"}` → 201 with the employee. Adds a name typed in a report to the first active role of that field; a known employee gets the role in addition. 409 `error.employee.inactive` (switched off by the admin), 404 no role fills the field, 400 empty name |
 | DELETE | `/api/v1/employees/{id}` | ADMIN | 204 (old reports keep the name as text) |
 | GET | `/api/v1/job-roles` | signed in | `[{"id":3,"name":"מלגזן","icon":"forklift","reportField":"FORKLIFT_OPERATORS","sortOrder":30,"active":true,"employees":2}]` |
 | POST / PUT / DELETE | `/api/v1/job-roles`, `/{id}` | ADMIN | `{"name":"טאליסט","icon":"fact_check","reportField":null,"sortOrder":50,"active":true}`; `reportField` ∈ `WORK_MANAGER, STOREKEEPER, FORKLIFT_OPERATORS, WORKERS` or null. Deleting a role removes it from employees |
@@ -462,7 +475,7 @@ Errors are RFC 7807 `ProblemDetail`, translated by `Accept-Language` (`he` defau
 ## Database schema
 
 * `tally_report` — header + footer columns, `direction`, `status`, `version`, `created_at`, `updated_at`
-* `tally_line` — `report_id` FK (cascade), `line_no` 1‑15 (unique per report), `package_type`, `marks`, `counts` (`"15,15,,12"`), `pallets`
+* `tally_line` — `report_id` FK (cascade), `line_no` 1‑15 (unique per report), `package_type`, `marks`, `counts` (`"15,15,,12"`), `pallets`, `note`, `approved`, `approved_by`, `approved_at`
 * `app_user` — `username` (unique), `password_hash` (BCrypt), `full_name`, `role` (ADMIN/CLERK), `enabled`
 * `tally_report.created_by` / `updated_by` — usernames
 * Migrations: `V1` tables, `V2` users + audit, `V3` flexible counts (moves old `c1..c10` into `counts`)
@@ -473,6 +486,7 @@ Errors are RFC 7807 `ProblemDetail`, translated by `Accept-Language` (`he` defau
   * `package_type` — `code` (unique), `name`, `icon`, `sort_order`, `active`
   * `tally_photo` — `report_id` FK (cascade), `line_no`, `caption`, `content_type` (jpeg/png), `size_bytes`, `width`, `height`, `image_data` (BYTEA), `created_at`, `created_by`
   * people columns widened: `forklift_operators`, `workers` 500 chars; `work_manager`, `storekeeper_name` 200
+* **V12:** `tally_line.note`, `approved`, `approved_by`, `approved_at`; lines that already had a count are set to approved
 * **V11:** `sheet_document.content_type` 120 chars (Excel / Word type names are long)
 * **V10:** `sheet_tally` (header of the sheet), `sheet_item` (`sheet_id` FK cascade, `line_no` unique per sheet, declared quantity, kg, m³, goods, consignee…), `sheet_document` (original papers, `file_data` BYTEA), `tally_report.sheet_id` (unique FK; deleting the report deletes the sheet and its papers)
 * **V8:** `package_type.name_en`, `name_ru` (names on English / Russian screens; empty = Hebrew name), filled for CASE, CTN, PAL, CAGE, CRADLE, DRUM
@@ -574,7 +588,7 @@ Release: `deploy/aws/deploy.sh`
 | `Could not find or load main class ...plexus.classworlds...` | `MSYS_NO_PATHCONV=1` was exported in Git Bash — set it only for `aws` commands (as `deploy.sh` does) |
 | Overview PDF shows mixed-up Hebrew/English words | Wrap Latin fragments in `<span dir="ltr">` in `content_he.py` and rebuild |
 | `build.py` prints "No Chrome/Edge found" | Install Chrome or Edge, or open the generated `tally-report-system-*.html` and print to PDF |
-| Forklift driver not in the מלגזן/ים suggestions | The employee needs the job role whose "report field" is מלגזן/ים (ניהול → עובדים → edit), or just type the name as free text |
+| Forklift driver not in the מלגזן/ים suggestions | The employee needs the job role whose "report field" is מלגזן/ים (ניהול → עובדים → edit), or type the name in the report and choose "Add … to the employees" |
 | "Package type X is used in N lines" on delete | Untick **active** instead — it disappears from the drop-down but old reports keep it |
 | Photo upload says "only JPEG or PNG" | The phone sent HEIC that the browser could not read — in iPhone settings choose Camera → Formats → Most Compatible, or use "צילום" (the page converts to JPEG) |
 | Photo upload 413 | File over 8 MB — the page shrinks photos first; this only happens through the API |

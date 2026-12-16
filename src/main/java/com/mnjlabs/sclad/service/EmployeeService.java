@@ -3,7 +3,9 @@ package com.mnjlabs.sclad.service;
 import com.mnjlabs.sclad.domain.Employee;
 import com.mnjlabs.sclad.domain.JobRole;
 import com.mnjlabs.sclad.dto.request.EmployeeRequest;
+import com.mnjlabs.sclad.dto.request.FieldEmployeeRequest;
 import com.mnjlabs.sclad.dto.response.EmployeeResponse;
+import com.mnjlabs.sclad.exception.BusinessValidationException;
 import com.mnjlabs.sclad.exception.ConflictException;
 import com.mnjlabs.sclad.exception.NotFoundException;
 import com.mnjlabs.sclad.repository.EmployeeRepository;
@@ -52,6 +54,32 @@ public class EmployeeService {
         apply(req, e, name);
         Employee saved = employees.save(e);
         log.info("Employee {} '{}' created by {}", saved.getId(), name, currentUser.username());
+        return EmployeeResponse.of(saved);
+    }
+
+    /**
+     * Adds the person typed into a report field to the role that fills this field. Open to every signed-in user, so it can
+     * only do that: a known employee gets the role in addition, and one the admin switched off stays off.
+     */
+    @Transactional
+    public EmployeeResponse addToField(FieldEmployeeRequest req) {
+        String name = normalise(req.fullName());
+        if (name.isEmpty()) {
+            throw new BusinessValidationException("error.employee.name", "The name is empty");
+        }
+        JobRole role = roles.findFirstByReportFieldAndActiveTrueOrderBySortOrderAscNameAsc(req.reportField())
+                .orElseThrow(() -> new NotFoundException(JobRoleService.NOT_FOUND, req.reportField()));
+        Employee e = employees.findFirstByFullNameIgnoreCase(name).orElseGet(() -> {
+            Employee added = new Employee();
+            added.setFullName(name);
+            return added;
+        });
+        if (!e.isActive()) {
+            throw new ConflictException("error.employee.inactive", "Employee " + name + " is not active", name);
+        }
+        e.getRoles().add(role);
+        Employee saved = employees.save(e);
+        log.info("Employee {} '{}' added to role '{}' from a report by {}", saved.getId(), name, role.getName(), currentUser.username());
         return EmployeeResponse.of(saved);
     }
 
