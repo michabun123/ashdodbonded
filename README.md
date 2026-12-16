@@ -186,7 +186,9 @@ the note in `tally_line.note`, the photos as photos of that line.
 An approved item is light green in the report table and on its card.
 
 **Labels (madbekot) come first.** The approval button works only after "Print labels": the count is in cartons, but the labels are **per pallet**:
-35 cartons as 15 + 15 + 5 are 3 pallets and 3 labels. PAL, CAGE and CRADLE get one label each; a number of pallets typed by hand wins.
+**as many labels as pallets, always**. 3 PAL, cases, cages, cradles or drums are 3 labels, entered at once or one by one; cartons share a pallet, so
+35 cartons as 15 + 15 + 5 are 3 labels. The loads only decide whether the item is complete or partially done. The label window shows
+the number of pallets and it can be corrected there; a number set by hand wins and is written into the report.
 A label shows the goods, its number (2 / 3), the pallet with its content ("Pallet 2 · 15 Carton") and a barcode. This is a **simulation**: the barcodes are random and not stored,
 nothing goes to a printer, at most 200 labels are drawn. `tally_line.labels_printed` keeps the count for which labels were
 printed; another count, package type or number of pallets needs new labels and a new approval.
