@@ -46,7 +46,7 @@ public class SecurityConfig {
 
     /** Admin-managed lists: read by everyone signed in, changed by ADMIN only. */
     static final String[] DIRECTORY = {"/api/v1/employees/**", "/api/v1/job-roles/**", "/api/v1/package-types/**",
-            "/api/v1/mail-contacts/**"};
+            "/api/v1/mail-contacts/**", "/api/v1/common-damages/**"};
 
     @Bean
     public PasswordEncoder passwordEncoder() {
@@ -85,7 +85,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/me").permitAll()
                         .requestMatchers("/api/v1/users/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, DIRECTORY).authenticated()
-                        .requestMatchers(HttpMethod.POST, "/api/v1/employees/from-report").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/employees/from-report", "/api/v1/common-damages/from-report").authenticated()
                         .requestMatchers(DIRECTORY).hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/v1/settings/**").hasRole("ADMIN")
                         .requestMatchers("/api/**").authenticated()
