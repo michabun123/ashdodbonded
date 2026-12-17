@@ -197,7 +197,7 @@ printed; another count, package type or number of pallets needs new labels and a
 ### Close with condition
 
 When less than declared is all there is, **Close with condition** (card, item window, total of the report line) opens the same window in
-light yellow: labels first, and a note that is required. The item stays light yellow with the remark
+light yellow: labels and a note that says why; the button stays locked until both are there. The item stays light yellow with the remark
 "Contact the work manager" (and the manager's name when the report has it), also in the PDF / Word remarks, and counts as finished
 (`tally_line.partial_done`). An item with nothing counted cannot be finished this way; report a problem instead.
 
