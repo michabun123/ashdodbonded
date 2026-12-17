@@ -183,7 +183,8 @@ the note in `tally_line.note`, the photos as photos of that line.
 
 ### Approving an item
 
-An approved item is light green in the report table and on its card.
+An approved item is light green in the report table and on its card. An item that is not started has a red line number and a red circle
+in the report table; the sign disappears with the first load.
 
 **Labels (madbekot) come first.** The approval button works only after "Print labels": the count is in cartons, but the labels are **per pallet**:
 **as many labels as pallets, always**. 3 PAL, cases, cages, cradles or drums are 3 labels, entered at once or one by one; cartons share a pallet, so
