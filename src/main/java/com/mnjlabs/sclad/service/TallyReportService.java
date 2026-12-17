@@ -120,6 +120,25 @@ public class TallyReportService {
         return mapper.toResponse(repository.saveAndFlush(report));
     }
 
+    /**
+     * Takes "complete" back: the report can be edited again, nothing in it changes. Only for a report without a sheet tally;
+     * a closed sheet tally was sent to the office and stays final.
+     */
+    @Transactional
+    public TallyReportResponse reopen(Long id) {
+        TallyReport report = find(id);
+        if (report.getSheet() != null) {
+            throw new BusinessValidationException("error.reopen.sheet", "A closed sheet tally cannot be opened again");
+        }
+        if (!report.isClosed()) {
+            return mapper.toResponse(report);
+        }
+        report.setStatus(ReportStatus.DRAFT);
+        report.setUpdatedBy(currentUser.username());
+        log.info("Reopened tally report id={} by={}", id, report.getUpdatedBy());
+        return mapper.toResponse(repository.saveAndFlush(report));
+    }
+
     @Transactional
     public void delete(Long id) {
         repository.delete(findEditable(id));

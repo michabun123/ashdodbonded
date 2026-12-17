@@ -77,6 +77,20 @@ class CommonDamageControllerTest {
     }
 
     @Test
+    void everyRemarkHasATextPerLanguage() throws Exception {
+        mvc.perform(get(URL)).andExpect(jsonPath("$[0].textEn").value("Torn carton")).andExpect(jsonPath("$[0].textRu").value("Коробка порвана"));
+        long first = json.readTree(mvc.perform(get(URL)).andReturn().getResponse().getContentAsString()).get(0).get("id").asLong();
+        mvc.perform(body(post(URL + "/from-report"), Map.of("text", "torn CARTON", "lang", "en")))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.id").value(first));   // known in another language: no twin
+        mvc.perform(body(post(URL), Map.of("text", "משהו", "textRu", "коробка порвана"))).andExpect(status().isConflict());
+        mvc.perform(body(post(URL + "/from-report"), Map.of("text", "Bent corner", "lang", "en"))).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.textEn").value("Bent corner")).andExpect(jsonPath("$.textRu").isEmpty());
+        mvc.perform(body(put(URL + "/{id}", first), Map.of("text", "קרטון קרוע", "textEn", " Torn,  box ", "textRu", " ")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.textEn").value("Torn box")).andExpect(jsonPath("$.textRu").isEmpty());
+        mvc.perform(body(post(URL + "/from-report"), Map.of("text", "X", "lang", "fr"))).andExpect(status().isBadRequest());
+    }
+
+    @Test
     void aSwitchedOffRemarkStaysOffAndAnEmptyOneIsRejected() throws Exception {
         long id = create("Old scratch");
         mvc.perform(body(put(URL + "/{id}", id), Map.of("text", "Old scratch", "active", false))).andExpect(status().isOk());

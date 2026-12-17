@@ -85,6 +85,12 @@ public class TallyReportController {
         return service.close(id, request == null ? null : request.note());
     }
 
+    @PostMapping("/{id}/reopen")
+    @Operation(summary = "Open a completed report again; only a report without a sheet tally")
+    public TallyReportResponse reopen(@PathVariable Long id) {
+        return service.reopen(id);
+    }
+
     @PostMapping("/{id}/send-to-office")
     @Operation(summary = "E-mail the report as PDF, with its closing note, to the office address of the settings")
     public ResponseEntity<Void> sendToOffice(@PathVariable Long id, Locale locale) {

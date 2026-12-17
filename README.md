@@ -104,7 +104,7 @@ sclad/
 ├── src/main/resources/
 │   ├── application.yml, application-local.yml
 │   ├── messages.properties, messages_he|en|ru.properties
-│   ├── db/migration/V1…V15 (V15 = common damages; V4 = employees, job roles, package types, photos; V5 = e-mail address book; V6 = CTN; V7 = CRADLE; V8 = package type names in en/ru; V9 = quantity per load removed; V10 = sheet tally; V11 = longer document types; V12 = note and approval of a line; V13 = problem of a line; V14 = labels, partially done, office address)
+│   ├── db/migration/V1…V16 (V16 = common damages in en/ru; V15 = common damages; V4 = employees, job roles, package types, photos; V5 = e-mail address book; V6 = CTN; V7 = CRADLE; V8 = package type names in en/ru; V9 = quantity per load removed; V10 = sheet tally; V11 = longer document types; V12 = note and approval of a line; V13 = problem of a line; V14 = labels, partially done, office address)
 │   ├── demo/    the 2 sample pages, their data, known-sheets.txt
 │   └── static/  **generated** by `npm run build` in ashdod-bonded-web — never edit by hand
 ├── src/test/java/...                            unit + full-stack tests
@@ -115,7 +115,7 @@ sclad/
 
 Controller → Service → Repository, DTOs (records) at the boundary, constructor injection, SLF4J logging.
 
-* **Status flow:** `DRAFT` → `CLOSED`. Closing needs start/end time, the closing name and at least one line;
+* **Status flow:** `DRAFT` → `CLOSED`. A report without a sheet tally has **Complete** (green, read-only) and **Rollback** (`/{id}/reopen`, `CLOSED` → `DRAFT`, nothing else changes); a closed sheet tally stays final, because the office received it. Closing needs start/end time, the closing name and at least one line;
   after that `PUT` and `DELETE` return **409**.
 * **Totals are computed**, never stored: row total = sum of the 10 count columns; grand totals are summed in the response.
 * **Lines are merged by line number** on update (update in place / delete / insert) so the `(report_id, line_no)`
@@ -230,7 +230,7 @@ changing the count removes it. Closing a tally warns about items that are not ap
 | Close tally | end time = now, closing name + signature = signed-in user, closing date = today — only what is still empty. |
 | People | מנהל עבודה / שם מחסנאי take one name, מלגזן/ים / פועלים several. Suggestions = active employees whose job role has that `reportField`; typing also finds the others. Saved as plain text (`"אבי כהן, משה לוי"`), so a report never changes when an employee is renamed or deleted later. |
 | New employee from the field | A typed name that is not an employee yet can be kept for this report only, or added to the employees with the role of that field ("Add … to the employees" in the list, or the green person button on the name). Every signed-in user may do this; changing, switching off and deleting employees stays with the admin. |
-| Damage remarks | The damage field in the report and in the item window offers the **common damages** (`common_damage`, managed in ניהול → נזקים נפוצים). A choice is added to the text, several are separated by commas. Any free text is allowed; "Add … to the common damages" keeps it for the next time (every signed-in user). Remarks are plain text in one language, so they look the same on the screen, in the PDF and in Word. |
+| Damage remarks | The damage field in the report and in the item window offers the **common damages** (`common_damage`, managed in ניהול → נזקים נפוצים). A choice is added to the text, several are separated by commas. Any free text is allowed; "Add … to the common damages" keeps it for the next time (every signed-in user). The list is kept in Hebrew, English and Russian and is offered in the language of the screen; without a translation the main text is offered. The chosen remark becomes plain text in that language, so it looks the same on the screen, in the PDF and in Word. |
 | Photos | Everywhere a photo can be taken it can also be uploaded: container, item, problem, recognition, every remark row and the photo section. |
 | Photos | Up to `MAX_PHOTOS` (30) per report, JPEG/PNG, ≤8 MB upload; the server re-checks the file type by its bytes and shrinks anything over 2560 px. Closed reports are read-only (409). |
 | Night shifts | End time may be earlier than start time (past midnight). |
@@ -419,6 +419,7 @@ Base path `/api/v1/tally-reports`. Swagger UI: `http://localhost:8080/swagger-ui
 | DELETE | `/{id}` | Delete (DRAFT only, 204) |
 | GET | `/{id}/export?format=pdf\|docx` | File download (`Content-Disposition: attachment; filename="tally-MSKU1234567-42.pdf"`), labels in `Accept-Language`. Unknown format → 422 `error.export.format` |
 | POST | `/{id}/email` | `{"to":["manager@example.com"],"message":"optional","format":"pdf"}` → 202. 503 `error.mail.notConfigured` when SMTP is not set up, 502 `error.mail.failed` when the SMTP server refuses |
+| POST | `/{id}/reopen` | Opens a completed report again → 200 with the report (`status: DRAFT`); 422 `error.reopen.sheet` for a report with a sheet tally |
 | POST | `/{id}/send-to-office` | E-mails the PDF with the closing note to the office address; 202 |
 | PUT | `/api/v1/settings/office-email` | `{"email": "office@example.com"}` (ADMIN); empty = off |
 
@@ -475,9 +476,9 @@ Other endpoints:
 | GET | `/api/v1/mail-contacts` | signed in | `[{"id":1,"name":"רינה","email":"secretary@example.com","note":"מזכירות","defaultSelected":true,"sortOrder":10,"active":true}]` |
 | POST / PUT | `/api/v1/mail-contacts`, `/{id}` | ADMIN | `{"name":"רינה","email":"secretary@example.com","note":"מזכירות","defaultSelected":true,"active":true}` → 201 / 200. The address is trimmed and lower-cased; 409 `error.mailContact.exists`, 400 invalid address |
 | DELETE | `/api/v1/mail-contacts/{id}` | ADMIN | 204 |
-| GET | `/api/v1/common-damages` | signed in | `[{"id":1,"text":"קרטון קרוע","sortOrder":10,"active":true}]` |
-| POST / PUT | `/api/v1/common-damages`, `/{id}` | ADMIN | `{"text":"קרטון קרוע","sortOrder":10,"active":true}` → 201 / 200; 409 `error.damage.exists` |
-| POST | `/api/v1/common-damages/from-report` | signed in | `{"text":"Bent corner"}` → 201 with the remark; a known one is returned as it is, 409 `error.damage.inactive` when switched off, 422 when empty |
+| GET | `/api/v1/common-damages` | signed in | `[{"id":1,"text":"קרטון קרוע","textEn":"Torn carton","textRu":"Коробка порвана","sortOrder":10,"active":true}]` |
+| POST / PUT | `/api/v1/common-damages`, `/{id}` | ADMIN | `{"text":"קרטון קרוע","textEn":"Torn carton","textRu":"Коробка порвана","sortOrder":10,"active":true}` → 201 / 200; translations may be left out; 409 `error.damage.exists` when another remark has one of the texts in any language |
+| POST | `/api/v1/common-damages/from-report` | signed in | `{"text":"Bent corner","lang":"en"}` (`lang` may be left out: he, en, ru) → 201 with the remark; one known in any language is returned as it is, 409 `error.damage.inactive` when switched off, 422 when empty |
 | DELETE | `/api/v1/common-damages/{id}` | ADMIN | 204 (reports keep the text) |
 
 All `POST/PUT/DELETE` need the `X-XSRF-TOKEN` header.
@@ -554,6 +555,7 @@ Errors are RFC 7807 `ProblemDetail`, translated by `Accept-Language` (`he` defau
 * **V7:** adds package type `CRADLE` (עריסה) unless it already exists
 * **V6:** adds package type `CTN` (קרטון) unless it already exists
 * **V5:** `mail_contact` — `name`, `email` (unique), `note`, `default_selected`, `sort_order`, `active`
+* **V16:** `common_damage` + `text_en`, `text_ru` (empty = `text`); the nine starting remarks are translated
 * **V15:** `common_damage` — `text` (unique), `sort_order`, `active`; nine Hebrew remarks to start with. Reports keep plain text, not a link
 
 ## Environment variables

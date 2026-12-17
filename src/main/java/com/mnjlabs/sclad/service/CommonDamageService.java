@@ -2,6 +2,7 @@ package com.mnjlabs.sclad.service;
 
 import com.mnjlabs.sclad.domain.CommonDamage;
 import com.mnjlabs.sclad.dto.request.CommonDamageRequest;
+import com.mnjlabs.sclad.dto.request.ReportDamageRequest;
 import com.mnjlabs.sclad.dto.response.CommonDamageResponse;
 import com.mnjlabs.sclad.exception.BusinessValidationException;
 import com.mnjlabs.sclad.exception.ConflictException;
@@ -14,6 +15,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Objects;
+import java.util.stream.Stream;
 
 /** The common damage remarks offered in a report. Reports hold plain text, so no change here ever changes a report. */
 @Service
@@ -37,7 +40,7 @@ public class CommonDamageService {
     @Transactional
     public CommonDamageResponse create(CommonDamageRequest req) {
         String text = normalise(req.text());
-        rejectTwin(text, null);
+        rejectTwins(req, text, null);
         CommonDamage d = new CommonDamage();
         d.setSortOrder(nextSortOrder());
         apply(req, d, text);
@@ -48,14 +51,14 @@ public class CommonDamageService {
 
     /**
      * Open to every signed-in user, so it can only add: a known remark is returned as it is, and one the admin switched
-     * off stays off.
+     * off stays off. It is known in every language; a new one typed on an English or Russian screen is its own translation.
      */
     @Transactional
-    public CommonDamageResponse addFromReport(String typed) {
-        String text = normalise(typed);
-        CommonDamage known = damages.findFirstByTextIgnoreCase(text).orElse(null);
+    public CommonDamageResponse addFromReport(ReportDamageRequest req) {
+        String text = normalise(req.text());
+        CommonDamage known = damages.findAllByAnyText(text).stream().findFirst().orElse(null);
         if (known == null) {
-            return create(new CommonDamageRequest(text, null, null));
+            return create(new CommonDamageRequest(text, "en".equals(req.lang()) ? text : null, "ru".equals(req.lang()) ? text : null, null, null));
         }
         if (!known.isActive()) {
             throw new ConflictException("error.damage.inactive", "Common damage " + text + " is not active", text);
@@ -67,7 +70,7 @@ public class CommonDamageService {
     public CommonDamageResponse update(Long id, CommonDamageRequest req) {
         CommonDamage d = find(id);
         String text = normalise(req.text());
-        rejectTwin(text, id);
+        rejectTwins(req, text, id);
         apply(req, d, text);
         log.info("Common damage {} '{}' updated by {}", id, text, currentUser.username());
         return CommonDamageResponse.of(d);
@@ -84,14 +87,19 @@ public class CommonDamageService {
         return damages.findById(id).orElseThrow(() -> new NotFoundException("error.damage.notFound", id));
     }
 
-    private void rejectTwin(String text, Long id) {
-        damages.findFirstByTextIgnoreCase(text).filter(d -> !d.getId().equals(id)).ifPresent(d -> {
-            throw new ConflictException("error.damage.exists", "Common damage " + text + " already exists", text);
+    /** No text, in any language, may belong to two remarks. */
+    private void rejectTwins(CommonDamageRequest req, String main, Long id) {
+        Stream.of(main, translation(req.textEn()), translation(req.textRu())).filter(Objects::nonNull).distinct().forEach(text -> {
+            if (damages.findAllByAnyText(text).stream().anyMatch(d -> !d.getId().equals(id))) {
+                throw new ConflictException("error.damage.exists", "Common damage " + text + " already exists", text);
+            }
         });
     }
 
     private static void apply(CommonDamageRequest req, CommonDamage d, String text) {
         d.setText(text);
+        d.setTextEn(translation(req.textEn()));
+        d.setTextRu(translation(req.textRu()));
         if (req.sortOrder() != null) {
             d.setSortOrder(req.sortOrder());
         }
@@ -106,10 +114,19 @@ public class CommonDamageService {
 
     /** Several damages of one item are joined with ", " in the report, so a comma inside one is not allowed. */
     private static String normalise(String text) {
-        String clean = text.replace(',', ' ').strip().replaceAll("\\s+", " ");
+        String clean = tidy(text);
         if (clean.isEmpty()) {
             throw new BusinessValidationException("error.damage.text", "The damage remark is empty");
         }
         return clean;
+    }
+
+    private static String translation(String text) {
+        String clean = text == null ? "" : tidy(text);
+        return clean.isEmpty() ? null : clean;
+    }
+
+    private static String tidy(String text) {
+        return text.replace(',', ' ').strip().replaceAll("\\s+", " ");
     }
 }

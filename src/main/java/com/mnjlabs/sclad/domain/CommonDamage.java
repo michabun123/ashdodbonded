@@ -17,7 +17,13 @@ public class CommonDamage {
     private Long id;
 
     @Column(nullable = false, unique = true, length = 200)
-    private String text;
+    private String text;            // the main text, shown when there is no translation
+
+    @Column(name = "text_en", length = 200)
+    private String textEn;          // shown on English screens
+
+    @Column(name = "text_ru", length = 200)
+    private String textRu;          // shown on Russian screens
 
     @Column(nullable = false)
     private int sortOrder;
@@ -28,6 +34,10 @@ public class CommonDamage {
     public Long getId() { return id; }
     public String getText() { return text; }
     public void setText(String text) { this.text = text; }
+    public String getTextEn() { return textEn; }
+    public void setTextEn(String textEn) { this.textEn = textEn; }
+    public String getTextRu() { return textRu; }
+    public void setTextRu(String textRu) { this.textRu = textRu; }
     public int getSortOrder() { return sortOrder; }
     public void setSortOrder(int sortOrder) { this.sortOrder = sortOrder; }
     public boolean isActive() { return active; }

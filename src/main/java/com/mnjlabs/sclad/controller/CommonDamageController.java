@@ -49,7 +49,7 @@ public class CommonDamageController {
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(summary = "Add a damage typed in a report (every signed-in user)")
     public CommonDamageResponse addFromReport(@Valid @RequestBody ReportDamageRequest req) {
-        return damages.addFromReport(req.text());
+        return damages.addFromReport(req);
     }
 
     @PutMapping("/{id}")

@@ -72,6 +72,15 @@ class TallyReportControllerTest {
                 .andExpect(status().isConflict());
         mvc.perform(delete("/api/v1/tally-reports/{id}", id).with(csrf()))
                 .andExpect(status().isConflict());
+
+        // without a sheet tally it can be opened again, with its numbers, and changed
+        mvc.perform(post("/api/v1/tally-reports/{id}/reopen", id).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("DRAFT"))
+                .andExpect(jsonPath("$.totalPackages").value(13));
+        mvc.perform(put("/api/v1/tally-reports/{id}", id).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(update)))
+                .andExpect(status().isOk());
     }
 
     @Test

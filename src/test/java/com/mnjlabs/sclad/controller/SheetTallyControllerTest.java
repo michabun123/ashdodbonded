@@ -153,6 +153,12 @@ class SheetTallyControllerTest {
         org.assertj.core.api.Assertions.assertThat(save(id, body).get("lines").get(1).get("partial").asBoolean()).isFalse();
     }
 
+    @Test
+    void aSheetTallyIsNotOpenedAgain() throws Exception {
+        mvc.perform(post(REPORTS + "/{id}/reopen", demo().get("id").asLong()).with(csrf()))
+                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("error.reopen.sheet"));
+    }
+
     private JsonNode save(long id, ObjectNode body) throws Exception {
         return json.readTree(mvc.perform(put(REPORTS + "/{id}", id).with(csrf()).contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsString(body))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
