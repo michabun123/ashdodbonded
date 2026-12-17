@@ -77,7 +77,7 @@ public class ReportDocumentBuilder {
         ReportDocument.PackageTable table = packageTable(l, lines, r.totalPackages(), r.totalPallets());
 
         List<List<String>> remarkRows = new ArrayList<>();
-        List<TallyRemarkResponse> remarks = withNotes(r.remarks() == null ? List.of() : r.remarks(), lines);
+        List<TallyRemarkResponse> remarks = withNotes(r.remarks() == null ? List.of() : r.remarks(), lines, l.get("label.conditional"));
         remarks.forEach(x -> remarkRows.add(List.of(String.valueOf(x.lineNo()), nvl(x.damageRemark()), nvl(x.quantityRemark()))));
         // rows needed by long lines are taken from the empty remark rows, so the form stays on one page
         int minRemarks = Math.max(2, MIN_REMARK_ROWS - (table.rows().size() - MIN_ROWS) - rowsForLongMarks(lines));
@@ -112,19 +112,22 @@ public class ReportDocumentBuilder {
                 remarkRows, l.get("label.closing"), closing, footer, l.get("label.photos"), photos);
     }
 
-    /** The paper form has no column for the note of an item: it is printed in the quantity remark of the same line. */
-    static List<TallyRemarkResponse> withNotes(List<TallyRemarkResponse> remarks, List<TallyLineResponse> lines) {
+    /** The paper form has no column for the note of an item: it is printed in the quantity remark of the same line.
+     *  An item closed with a condition also says so there. */
+    static List<TallyRemarkResponse> withNotes(List<TallyRemarkResponse> remarks, List<TallyLineResponse> lines,
+                                               String conditional) {
         List<TallyRemarkResponse> all = new ArrayList<>(remarks);
         lines.stream().filter(x -> x.note() != null && !x.note().isBlank()).forEach(x -> {
+            String note = x.partial() ? x.note() + " (" + conditional + ")" : x.note();
             for (int i = 0; i < all.size(); i++) {
                 TallyRemarkResponse old = all.get(i);
                 if (old.lineNo() == x.lineNo()) {
-                    String text = old.quantityRemark() == null ? x.note() : old.quantityRemark() + "; " + x.note();
+                    String text = old.quantityRemark() == null ? note : old.quantityRemark() + "; " + note;
                     all.set(i, new TallyRemarkResponse(old.lineNo(), old.damageRemark(), text));
                     return;
                 }
             }
-            all.add(new TallyRemarkResponse(x.lineNo(), null, x.note()));
+            all.add(new TallyRemarkResponse(x.lineNo(), null, note));
         });
         return all;
     }

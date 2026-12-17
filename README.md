@@ -183,26 +183,27 @@ the note in `tally_line.note`, the photos as photos of that line.
 
 ### Approving an item
 
-An approved item is light green in the report table and on its card. An item that is not started has a red line number and a red circle
+An approved item is light green in the report table and on its card. An item that is not started has a red line number and a red hourglass badge
 in the report table; the sign disappears with the first load.
 
 **Labels (madbekot) come first.** The approval button works only after "Print labels": the count is in cartons, but the labels are **per pallet**:
 **as many labels as pallets, always**. 3 PAL, cases, cages, cradles or drums are 3 labels, entered at once or one by one; cartons share a pallet, so
-35 cartons as 15 + 15 + 5 are 3 labels. The loads only decide whether the item is complete or partially done. The label window shows
+35 cartons as 15 + 15 + 5 are 3 labels. The loads only decide whether the item is complete or can only be closed with a condition. The label window shows
 the number of pallets and it can be corrected there; a number set by hand wins and is written into the report.
 A label shows the goods, its number (2 / 3), the pallet with its content ("Pallet 2 · 15 Carton") and a barcode. This is a **simulation**: the barcodes are random and not stored,
 nothing goes to a printer, at most 200 labels are drawn. `tally_line.labels_printed` keeps the count for which labels were
 printed; another count, package type or number of pallets needs new labels and a new approval.
 
-### Partially done
+### Close with condition
 
-When less than declared is all there is, **Partially done** (card, item window, total of the report line) opens the same window in
-light yellow: labels first, and a note that is required. The item becomes light yellow and counts as finished
+When less than declared is all there is, **Close with condition** (card, item window, total of the report line) opens the same window in
+light yellow: labels first, and a note that is required. The item stays light yellow with the remark
+"Contact the work manager" (and the manager's name when the report has it), also in the PDF / Word remarks, and counts as finished
 (`tally_line.partial_done`). An item with nothing counted cannot be finished this way; report a problem instead.
 
 ### Closing the tally and sending it to the office
 
-When the last item is finished (approved or partially done) a popup offers a note and **Save and send to the office**: the report is
+When the last item is finished (approved or closed with a condition) a popup offers a note and **Save and send to the office**: the report is
 closed and e-mailed as PDF, the note is the text of the e-mail (`tally_report.closing_note`). If only the e-mail fails, the tally
 stays closed and "Send again" repeats the e-mail. "Close without sending" closes only. An item with an open problem is not finished,
 so the popup waits until the problem is solved; the normal "Close tally" button still works.
